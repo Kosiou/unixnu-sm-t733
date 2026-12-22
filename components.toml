@@ -289,3 +289,22 @@ runtime_identifiers = ["NativeGeniI2c"]
 build_stage = "embedded"
 build = []
 outputs = ["build/t733-display-power/libT733DisplayPower.a"]
+
+[[component]]
+id = "NativeUfs"
+kind = "driver"
+function = "SM7325 UFS queues, SMMU mappings and device storage windows"
+scope = "soc"
+repository = "https://github.com/RigoLigoRLC/unixnu-nativeufs.git"
+revision = "471e8f8eb0e9031a87c173e0d2c938d46430f35e"
+path = "drivers/NativeUfs"
+hardware = ["SM7325 UFS controller", "Qualcomm SMMU v2"]
+os_abi = ["ipados-17.7.11-21H461", "IOStorageFamily"]
+board_dependencies = ["native-ufs-smmu-reg", "native-ufs-stream-id", "native-ufs-interrupt", "userdata windows", "Apple storage bindings"]
+verified_devices = ["gts7fewifi"]
+dependencies = []
+source_files = ["NativeUfs.cpp", "RuntimeQueue.h"]
+runtime_identifiers = ["NativeUfs", "org.blu-sharky.NativeUfs"]
+build_stage = "embedded"
+build = []
+outputs = ["build/native-ufs/libNativeUfs.a", "build/native-ufs/bindings.json"]
