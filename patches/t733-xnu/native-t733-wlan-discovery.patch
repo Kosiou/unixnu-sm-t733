@@ -1,6 +1,6 @@
 --- a/iokit/Kernel/IOUserClient.cpp
 +++ b/iokit/Kernel/IOUserClient.cpp
-@@ -424,12 +424,28 @@
+@@ -424,12 +424,31 @@
  	return false;
  }
  
@@ -10,34 +10,37 @@
 + * handled by the driver. Do not change OSObject casts, kernel matching,
 + * user client creation, or the interface owned by IONetworkingFamily.
 + */
-+extern "C" bool t733_wlan_registry_compat(io_object_t, const char *)
-+    __attribute__((weak_import));
++#if __has_include("../../bsd/dev/AthDiscovery.h")
++#include "../../bsd/dev/AthDiscovery.h"
++#define T733_WLAN_DISCOVERY 1
++#endif
 +
  static void
  IOTaskRegistryCompatibilityMatching(task_t task, OSDictionary * matching)
  {
  	matching->setObject(gIOServiceNotificationUserKey, kOSBooleanTrue);
  	if (!IOTaskRegistryCompatibility(task)) {
--		return;
-+		if (!t733_wlan_registry_compat) {
-+			return;
-+		}
++#if defined(T733_WLAN_DISCOVERY)
 +		OSString *provider = OSDynamicCast(OSString, matching->getObject(gIOProviderClassKey));
 +		if (!provider || !provider->isEqualTo("IONetworkInterface") ||
 +		    !t733_wlan_registry_compat(NULL, "IONetworkInterface")) {
 +			return;
 +		}
++#else
+ 		return;
++#endif
  	}
  	matching->setObject(gIOCompatibilityMatchKey, kOSBooleanTrue);
  }
-@@ -2538,6 +2554,10 @@
+@@ -2538,6 +2557,11 @@
  	}
  
  	*conforms = (NULL != object->metaCast( className ));
-+	if (!*conforms && t733_wlan_registry_compat &&
-+	    OSDynamicCast(IOServiceCompatibility, object)) {
++#if defined(T733_WLAN_DISCOVERY)
++	if (!*conforms && OSDynamicCast(IOServiceCompatibility, object)) {
 +		*conforms = t733_wlan_registry_compat(object, className);
 +	}
++#endif
  
  	return kIOReturnSuccess;
  }
