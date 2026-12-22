@@ -9,6 +9,7 @@ device:patches/t733-xnu/native-t733-framebuffer.patch
 device:patches/t733-xnu/native-text-repage.patch
 device:patches/t733-xnu/native-union-root-reference.patch
 device:patches/t733-xnu/native-t733-systemos-shutdown.patch
+device:patches/t733-xnu/native-t733-defer-swap-until-data.patch
 device:patches/t733-xnu/native-usb-debug.patch
 device:patches/t733-xnu/native-usb-exec-events.patch
 device:patches/t733-xnu/native-usb-stack-region.patch

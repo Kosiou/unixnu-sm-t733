@@ -1,0 +1,82 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -7211,7 +7211,7 @@
+ #endif
+ extern dev_t mdevlookup(int);
+ extern int mdevgetrange(int, uint64_t *, uint64_t *);
+-volatile int native_owner_data_status = -1;
++_Atomic int native_owner_data_status = -1;
+ volatile int native_owner_data_stage = 0;
+ volatile int native_owner_data_readonly = -1;
+ volatile dev_t native_owner_data_device = NODEV;
+@@ -7984,10 +7984,25 @@
+ 	if (!error) native_staged_apps_prepare(p, scratch, data_mount);
+ done:
+ 	if (data_root) vnode_put(data_root);
+-	native_owner_data_status = error;
++	os_atomic_store(&native_owner_data_status, error, release);
+ 	return error;
+ }
+ #endif
++
++/*
++ * /private/var is still on the read-only system volume when the VM
++ * worker starts. Check the verified mount result without doing a name
++ * lookup or sleeping under vm_swap_data_lock.
++ */
++bool
++native_t733_swap_volume_ready(void)
++{
++#if defined(XNU_OWNER_DATA_MOUNT) && XNU_OWNER_DATA_MOUNT && !XNU_TARGET_OS_OSX
++	return os_atomic_load(&native_owner_data_status, acquire) == 0;
++#else
++	return true;
++#endif
++}
+ 
+ static int
+ load_init_program_at_path(proc_t p, user_addr_t scratch_addr, const char* path, user_addr_t envp)
+--- a/osfmk/vm/vm_protos.h
++++ b/osfmk/vm/vm_protos.h
+@@ -646,6 +646,7 @@
+ extern boolean_t vm_compressor_low_on_space(void);
+ extern bool vm_compressor_compressed_pages_nearing_limit(void);
+ extern boolean_t vm_compressor_out_of_space(void);
++extern bool      native_t733_swap_volume_ready(void);
+ extern int       vm_swap_low_on_space(void);
+ extern int       vm_swap_out_of_space(void);
+ void             do_fastwake_warmup_all(void);
+--- a/osfmk/vm/vm_compressor_backing_store.c
++++ b/osfmk/vm/vm_compressor_backing_store.c
+@@ -160,7 +160,8 @@
+ #define VM_SWAP_SHOULD_DEFRAGMENT()     (((vm_swap_force_defrag == TRUE) || (c_swappedout_sparse_count > (vm_swapfile_total_segs_used / 16))) ? 1 : 0)
+ #define VM_SWAP_SHOULD_PIN(_size)       FALSE
+ #define VM_SWAP_SHOULD_CREATE(cur_ts)   ((vm_num_swap_files < vm_num_swap_files_config) && ((vm_swapfile_total_segs_alloced - vm_swapfile_total_segs_used) < (unsigned int)vm_swapfile_hiwater_segs) && \
+-	                                 ((cur_ts - vm_swapfile_last_failed_to_create_ts) > VM_SWAPFILE_DELAYED_CREATE) ? 1 : 0)
++	                                 ((cur_ts - vm_swapfile_last_failed_to_create_ts) > VM_SWAPFILE_DELAYED_CREATE) && \
++	                                 native_t733_swap_volume_ready() ? 1 : 0)
+ #define VM_SWAP_SHOULD_TRIM(swf)        ((swf->swp_delayed_trim_count >= VM_SWAPFILE_DELAYED_TRIM_MAX) ? 1 : 0)
+ 
+ #else /* !XNU_TARGET_OS_OSX */
+@@ -553,6 +554,10 @@
+ 	int     namelen;
+ 
+ 	if (compaction_swapper_inited) {
++		return;
++	}
++	/* Leave the temporary SSD probe pending until it can use Data. */
++	if (!native_t733_swap_volume_ready()) {
+ 		return;
+ 	}
+ 
+@@ -2479,6 +2484,10 @@
+ 
+ 		struct vnode *temp_vp = NULL;
+ 
++		if (!native_t733_swap_volume_ready()) {
++			*freeze_daily_budget = 0;
++			return FALSE;
++		}
+ 		vm_swapfile_open(swapfilename, &temp_vp);
+ 
+ 		if (temp_vp) {
