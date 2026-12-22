@@ -438,3 +438,7 @@ extern "C" void t733_tlmm_dump_stats(void)
     }
     IOFree(snapshot, sizeof(Snapshot) * kPins);
 }
+
+#if __has_include("T733BtPins.inc")
+#include "T733BtPins.inc"
+#endif

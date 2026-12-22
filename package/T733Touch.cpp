@@ -535,3 +535,7 @@ extern "C" void t733_touch_start(void)
         printf("T733 touch: worker start failed=%d\n", result);
     }
 }
+
+#if __has_include("T733BtVotes.inc")
+#include "T733BtVotes.inc"
+#endif
