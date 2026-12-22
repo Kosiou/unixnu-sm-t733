@@ -270,14 +270,14 @@ build_stage = "embedded"
 build = []
 outputs = ["build/adreno6xx/libAdreno6xx.a"]
 
-# The unclocked SE13 handoff uses the board-owned GPIO host.
+# SM5714 and W9021 each use a dedicated pair on the open-drain host.
 [[component]]
 id = "NativeGeniI2c"
 kind = "driver"
 function = "Qualcomm GENI I2C FIFO and open-drain transfers"
 scope = "controller"
 repository = "https://github.com/RigoLigoRLC/unixnu-nativegenii2c.git"
-revision = "808a643a362aec628d0a62f8019607453458c06e"
+revision = "69a8f79a6cab889270ba383ba21585260bbdd943"
 path = "drivers/NativeGeniI2c"
 hardware = ["Qualcomm GENI I2C"]
 os_abi = []

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 #include "T733FuelGauge.h"
-#include <IOKit/IODeviceMemory.h>
-#include <IOKit/IOMemoryDescriptor.h>
+#include "T733Tlmm.h"
+#include "NativeGeniI2c.h"
 #include <IOKit/IOLib.h>
 
 namespace {
@@ -9,13 +9,11 @@ namespace {
 // The selected stock DTS assigns SM5714 to SE3, using TLMM GPIO12/13.
 // QUP03 IO0 is SDA and IO1 is SCL; the GPIO output latch stays low.
 enum : unsigned {
-    kSda = 0,
-    kScl = 0x1000,
-    kOutputEnable = 1u << 9,
     kFuelGaugeAddress = 0x71,
     kChargerAddress = 0x49,
     kMuicAddress = 0x25,
-    kHalfPeriodUs = 10,
+    kBusHz = 50000,
+    kClockTimeoutUs = 1000,
     kIRQSourceMuic = 1u << 0,
     kIRQSourceCharger = 1u << 1,
     kIRQSourceFuelGauge = 1u << 2,
@@ -24,162 +22,21 @@ enum : unsigned {
     kFuelGaugeIRQLock = 1u << 7,
 };
 
-/* FuelGaugeBus owns the GPIO12/13 maps for the battery worker's SMBus reads.
- * Releasing a line selects GPIO input; driving it selects a zero output latch.
- * Writes select SRAM read addresses or configure interrupt masks; charger control
- * and gauge calibration registers retain their existing values.
- */
+// The battery worker alone issues commands on this host, including the
+// two STOP-separated messages of an SRAM read. No charger configuration
+// or gauge calibration commands are added by the bus adapter.
 struct FuelGaugeBus {
-    IOMemoryMap *mapping;
-    uintptr_t base;
-    uint32_t sdaConfig;
-    uint32_t sclConfig;
+    NativeGeniI2c *host;
     uint16_t deviceID;
+    int handoffError;
     bool ready;
 };
 
 static FuelGaugeBus bus;
 
-static uint32_t read32(unsigned offset)
-{
-    uint32_t value = *reinterpret_cast<volatile uint32_t *>(bus.base + offset);
-    __asm__ volatile("dmb oshld" ::: "memory");
-    return value;
-}
-
-static void write32(unsigned offset, uint32_t value)
-{
-    *reinterpret_cast<volatile uint32_t *>(bus.base + offset) = value;
-    __asm__ volatile("dsb sy" ::: "memory");
-}
-
-static void driveLow(unsigned pin)
-{
-    uint32_t config = pin == kSda ? bus.sdaConfig : bus.sclConfig;
-    write32(pin, config | kOutputEnable);
-}
-
-static void release(unsigned pin)
-{
-    write32(pin, pin == kSda ? bus.sdaConfig : bus.sclConfig);
-}
-
-static bool level(unsigned pin)
-{
-    return (read32(pin + 4) & 1) != 0;
-}
-
-static int clockHigh()
-{
-    release(kScl);
-    for (unsigned elapsed = 0; elapsed < 1000; elapsed += 5) {
-        if (level(kScl)) {
-            IODelay(kHalfPeriodUs);
-            return 0;
-        }
-        IODelay(5);
-    }
-    return -60;
-}
-
-static int start()
-{
-    release(kSda);
-    int result = clockHigh();
-    if (result || !level(kSda)) {
-        return result ? result : -16;
-    }
-    driveLow(kSda);
-    IODelay(kHalfPeriodUs);
-    driveLow(kScl);
-    IODelay(kHalfPeriodUs);
-    return 0;
-}
-
-static int stop()
-{
-    driveLow(kScl);
-    driveLow(kSda);
-    IODelay(kHalfPeriodUs);
-    int result = clockHigh();
-    release(kSda);
-    IODelay(kHalfPeriodUs);
-    release(kScl);
-    return result;
-}
-
-static int writeByte(uint8_t value)
-{
-    for (unsigned bit = 0; bit < 8; ++bit) {
-        if (value & 0x80) {
-            release(kSda);
-        } else {
-            driveLow(kSda);
-        }
-        IODelay(kHalfPeriodUs);
-        int result = clockHigh();
-        if (result) {
-            return result;
-        }
-        driveLow(kScl);
-        value <<= 1;
-    }
-    release(kSda);
-    IODelay(kHalfPeriodUs);
-    int result = clockHigh();
-    if (!result && level(kSda)) {
-        result = -6;
-    }
-    driveLow(kScl);
-    IODelay(kHalfPeriodUs);
-    return result;
-}
-
-static int readByte(uint8_t &value, bool acknowledge)
-{
-    value = 0;
-    release(kSda);
-    for (unsigned bit = 0; bit < 8; ++bit) {
-        IODelay(kHalfPeriodUs);
-        int result = clockHigh();
-        if (result) {
-            return result;
-        }
-        value = static_cast<uint8_t>((value << 1) | level(kSda));
-        driveLow(kScl);
-    }
-    if (acknowledge) {
-        driveLow(kSda);
-    }
-    IODelay(kHalfPeriodUs);
-    int result = clockHigh();
-    driveLow(kScl);
-    release(kSda);
-    IODelay(kHalfPeriodUs);
-    return result;
-}
-
 static int readRegister(uint8_t address, uint8_t reg, uint8_t *data, unsigned length)
 {
-    int result = start();
-    if (result) {
-        return result;
-    }
-    result = writeByte(address << 1);
-    if (!result) {
-        result = writeByte(reg);
-    }
-    if (!result) {
-        result = start();
-    }
-    if (!result) {
-        result = writeByte((address << 1) | 1);
-    }
-    for (unsigned i = 0; !result && i < length; ++i) {
-        result = readByte(data[i], i + 1 < length);
-    }
-    int stopResult = stop();
-    return result ? result : stopResult;
+    return native_geni_i2c_write_read(bus.host, address, &reg, 1, data, length);
 }
 
 static int readWord(uint8_t reg, uint16_t &value)
@@ -193,19 +50,12 @@ static int readWord(uint8_t reg, uint16_t &value)
 static int writeRegister(uint8_t address, uint8_t reg, const uint8_t *data,
     unsigned length)
 {
-    int result = start();
-    if (result) {
-        return result;
+    // All writes are a register selector and a single byte or little-endian word.
+    if (!data || !length || length > 2) {
+        return -22;
     }
-    result = writeByte(address << 1);
-    if (!result) {
-        result = writeByte(reg);
-    }
-    for (unsigned index = 0; !result && index < length; ++index) {
-        result = writeByte(data[index]);
-    }
-    int stopResult = stop();
-    return result ? result : stopResult;
+    uint8_t command[3] = {reg, data[0], static_cast<uint8_t>(length == 2 ? data[1] : 0)};
+    return native_geni_i2c_write(bus.host, address, command, length + 1);
 }
 
 static int writeGaugeIRQMask(uint16_t mask)
@@ -217,21 +67,10 @@ static int writeGaugeIRQMask(uint16_t mask)
 
 static int readSram(uint16_t address, uint16_t &value)
 {
-    int result = start();
-    if (result) {
-        return result;
-    }
-    // 0x8c selects the read address; 0x8e/0x8f SRAM write ports are never used.
-    const uint8_t command[] = {kFuelGaugeAddress << 1, 0x8c,
-        static_cast<uint8_t>(address), static_cast<uint8_t>(address >> 8)};
-    for (unsigned i = 0; !result && i < sizeof(command); ++i) {
-        result = writeByte(command[i]);
-    }
-    int stopResult = stop();
-    if (result || stopResult) {
-        return result ? result : stopResult;
-    }
-    return readWord(0x8d, value);
+    // 0x8c selects the read address. Never use the 0x8e/0x8f SRAM write ports.
+    const uint8_t bytes[] = {static_cast<uint8_t>(address), static_cast<uint8_t>(address >> 8)};
+    int result = writeRegister(kFuelGaugeAddress, 0x8c, bytes, sizeof(bytes));
+    return result ? result : readWord(0x8d, value);
 }
 
 static bool recordResult(int result, int &firstError)
@@ -366,34 +205,25 @@ extern "C" int t733_fuel_gauge_init(void)
     if (bus.ready) {
         return 0;
     }
-    if (!bus.mapping) {
-        IODeviceMemory *memory = IODeviceMemory::withRange(0x0f10c000, 0x2000);
-        if (!memory) {
-            return -12;
+    if (bus.handoffError) {
+        return bus.handoffError;
+    }
+    if (!bus.host) {
+        NativeGeniI2cConfig config = {};
+        config.busHz = kBusHz;
+        config.timeoutUs = kClockTimeoutUs;
+        config.gpioPrepare = t733_tlmm_fuel_prepare;
+        config.gpioDriveLow = t733_tlmm_fuel_drive;
+        config.gpioRead = t733_tlmm_fuel_read;
+        int result = native_geni_i2c_start_gpio(&config, &bus.host);
+        if (result) {
+            bus.handoffError = t733_tlmm_fuel_restore();
         }
-        bus.mapping = memory->map(kIOMapAnywhere | kIOMapInhibitCache);
-        memory->release();
-        if (!bus.mapping) {
-            return -12;
+        printf("T733 fuel: GPIO host hz=%u timeout-us=%u start=%d restore=%d\n",
+            kBusHz, kClockTimeoutUs, result, bus.handoffError);
+        if (result) {
+            return bus.handoffError ? bus.handoffError : result;
         }
-        bus.base = static_cast<uintptr_t>(bus.mapping->getVirtualAddress());
-        if (!bus.base) {
-            OSSafeReleaseNULL(bus.mapping);
-            return -12;
-        }
-
-        uint32_t sdaBefore = read32(kSda);
-        uint32_t sclBefore = read32(kScl);
-        // GPIO function, 2 mA and pull-up match the stock SE3 electrical settings.
-        bus.sdaConfig = (sdaBefore & ~0x3ffu) | 3u;
-        bus.sclConfig = (sclBefore & ~0x3ffu) | 3u;
-        release(kSda);
-        release(kScl);
-        write32(kSda + 4, 0);
-        write32(kScl + 4, 0);
-        IODelay(50);
-        printf("T733 fuel: GPIO I2C SDA12=%x->%x SCL13=%x->%x levels=%u/%u\n",
-            sdaBefore, read32(kSda), sclBefore, read32(kScl), level(kSda), level(kScl));
     }
 
     uint8_t chargerID = 0;
@@ -407,8 +237,8 @@ extern "C" int t733_fuel_gauge_init(void)
     if (!result && bus.deviceID >= 0xff) {
         result = -19;
     }
-    printf("T733 fuel: charger-id=%x gauge-id=%x result=%d lines=%u/%u\n",
-        chargerID, bus.deviceID, result, level(kSda), level(kScl));
+    printf("T733 fuel: charger-id=%x gauge-id=%x result=%d lines=%d/%d\n",
+        chargerID, bus.deviceID, result, t733_tlmm_fuel_read(nullptr, 0), t733_tlmm_fuel_read(nullptr, 1));
     bus.ready = result == 0;
     return result;
 }
@@ -461,8 +291,15 @@ extern "C" int t733_fuel_gauge_read(struct T733FuelGaugeSample *sample)
     }
     if (recordResult(readSram(0x03, raw), firstError)) {
         int delta = (static_cast<int>(raw & 0x7fff) * 10) / 109;
-        sample->voltage_mv = 2700 + ((raw & 0x8000) ? -delta : delta);
-        sample->valid |= T733_FG_VOLTAGE;
+        // The power-source API accepts unsigned millivolts. An invalid
+        // reading must not wrap or replace the previous measurement.
+        const int voltage = 2700 + ((raw & 0x8000) ? -delta : delta);
+        if (voltage > 0) {
+            sample->voltage_mv = voltage;
+            sample->valid |= T733_FG_VOLTAGE;
+        } else {
+            recordResult(-5, firstError);
+        }
     }
     if (recordResult(readSram(0x05, raw), firstError) && auxiliaryValid) {
         int current = (static_cast<int>(raw & 0x7fff) * 1000) / 2044;

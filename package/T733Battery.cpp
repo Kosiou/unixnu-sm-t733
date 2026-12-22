@@ -76,8 +76,9 @@ static void waitForBatteryEvent(unsigned milliseconds)
 class T733Battery : public IOPMPowerSource {
     OSDeclareDefaultStructors(T733Battery)
 
-    uint32_t receivedFields;
     uint32_t sampleCount;
+    uint32_t incompleteSamples, missingPowerSamples;
+    uint32_t lastValid;
     bool published;
     uint8_t lastPowerState;
 
@@ -110,8 +111,8 @@ public:
         if (!IOPMPowerSource::init()) {
             return false;
         }
-        receivedFields = 0;
         sampleCount = 0;
+        incompleteSamples = missingPowerSamples = lastValid = 0;
         published = false;
         lastPowerState = 0xff;
         setName("T733Battery");
@@ -125,9 +126,18 @@ public:
     void acceptSample(const T733FuelGaugeSample &sample, int result)
     {
         const uint32_t required = T733_FG_SOC | T733_FG_CHARGER_STATUS;
+        const uint32_t all = required | T733_FG_VOLTAGE | T733_FG_CURRENT |
+            T733_FG_TEMPERATURE | T733_FG_CYCLE;
+        const bool current = (sample.valid & required) == required;
         bool firstPublication = false;
         bool powerChanged = false;
         ++sampleCount;
+        if (result || (sample.valid & all) != all) {
+            ++incompleteSamples;
+        }
+        if (!current) {
+            ++missingPowerSamples;
+        }
 
         if (sample.valid & T733_FG_SOC) {
             // powerd calculates the percentage from current/max. mAh is unavailable.
@@ -163,11 +173,10 @@ public:
             setNumber("T733GaugeCycleCountLow8", sample.cycle_count);
         }
 
-        receivedFields |= sample.valid;
         setNumber("T733SampleValidFields", sample.valid);
         setNumber("T733ReadError", static_cast<uint32_t>(result));
-        setBoolean("T733SampleCurrent", (sample.valid & required) == required);
-        if (result || (sample.valid & required) != required) {
+        setBoolean("T733SampleCurrent", current);
+        if (result || !current) {
             const OSSymbol *error = OSSymbol::withCString("SM5714ReadIncomplete");
             if (error) {
                 setErrorCondition(const_cast<OSSymbol *>(error));
@@ -181,14 +190,19 @@ public:
 
         // Partial reads update only their valid fields; previous measurements survive.
         updateStatus();
-        if (!published && (receivedFields & required) == required) {
+        // Do not combine the state of charge from one failed read with a
+        // charger state from another when first publishing the service.
+        if (!published && current) {
             registerService();
             published = true;
             firstPublication = true;
             printf("T733 battery: IOPMPowerSource registered current=%u max=%u installed=%u\n",
                 currentCapacity(), maxCapacity(), batteryInstalled());
         }
-        if (sampleCount == 1 || firstPublication || powerChanged || !(sampleCount % 12)) {
+        if (sampleCount == 1 || firstPublication || powerChanged || lastValid != sample.valid ||
+            !(sampleCount % 12)) {
+            printf("T733 battery: quality sample=%u incomplete=%u missing-power=%u\n",
+                sampleCount, incompleteSamples, missingPowerSamples);
             printf("T733 battery: sample=%u valid=%x result=%d published=%u soc_permille=%d voltage_mv=%d current_ma=%d external=%u charging=%u full=%u present=%u retained_percent=%u\n",
                 sampleCount, sample.valid, result, published,
                 sample.valid & T733_FG_SOC ? sample.soc_permille : -1,
@@ -197,6 +211,7 @@ public:
                 sample.external_power, sample.charging, sample.full,
                 sample.battery_present, currentCapacity());
         }
+        lastValid = sample.valid;
     }
 };
 
@@ -290,7 +305,11 @@ static void batteryWorker(void *, wait_result_t)
 
             if (!armed) {
                 ++drainFailures;
-                waitMilliseconds = 250;
+                // Drain short interrupt bursts promptly. A stuck line must
+                // not keep the entire SMBus polling at four cycles per second.
+                if (drainFailures <= 20) {
+                    waitMilliseconds = 250;
+                }
             } else {
                 drainFailures = 0;
             }

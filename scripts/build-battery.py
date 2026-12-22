@@ -63,9 +63,9 @@ def main():
         ".cpp": json.loads((recipes / "iokit/DEVELOPMENT/IOPlatformExpert.cpo.json").read_text().strip().rstrip(",")),
         ".c": json.loads((recipes / "bsd/DEVELOPMENT/bsd_init.o.json").read_text().strip().rstrip(",")),
     }
-    includes = [package, tree / ".cache/xnu-work/osfmk"]
+    includes = [package, tree / "drivers/NativeGeniI2c", tree / ".cache/xnu-work/osfmk"]
     objects = []
-    # The system links this archive once; touch references the same TLMM owner.
+    # Touch and the battery share TLMM. The display archive supplies NativeGeniI2c once.
     for name in ("T733Battery.cpp", "T733BatteryStartup.c", "T733FuelGauge.cpp", "T733Tlmm.cpp"):
         source = package / name
         obj = output / (source.stem + ".o")

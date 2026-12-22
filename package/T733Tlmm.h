@@ -37,6 +37,15 @@ int t733_tlmm_level(unsigned pin);
 uint32_t t733_tlmm_irq_count(unsigned pin);
 void t733_tlmm_dump_stats(void);
 
+/* The SM5714 worker owns GPIO12 (SDA) and GPIO13 (SCL) for the boot.
+ * These callbacks prepare the explicit open-drain host without attaching
+ * a summary interrupt. Restore is for a failed host initialization only.
+ */
+int t733_tlmm_fuel_prepare(void *context);
+void t733_tlmm_fuel_drive(void *context, unsigned line, bool low);
+int t733_tlmm_fuel_read(void *context, unsigned line);
+int t733_tlmm_fuel_restore(void);
+
 #ifdef __cplusplus
 }
 #endif

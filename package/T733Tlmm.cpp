@@ -34,9 +34,19 @@ static TlmmPin pins[kPins];
 static IOMemoryMap *mapping;
 static uintptr_t base;
 static IOSimpleLock *lock;
+static uint32_t mapState;
 static uint32_t initState;
 static uint32_t summaries;
 static uint32_t unowned;
+
+// SM5714 has its own open-drain pair. The battery thread is the sole bus
+// consumer. Serialize only the handoff and interrupt registration here.
+static constexpr unsigned kFuelSda = 12;
+static constexpr unsigned kFuelOutput = 1u << 9;
+static struct {
+    uint32_t config[2], io[2], intr[2];
+    bool reserved;
+} fuel;
 
 static uint32_t read(unsigned pin, unsigned offset)
 {
@@ -97,15 +107,15 @@ static void interrupt(void *)
     }
 }
 
-static int initialize()
+static int mapPins()
 {
     uint32_t expected = 0;
-    if (!__atomic_compare_exchange_n(&initState, &expected, 1u, false,
+    if (!__atomic_compare_exchange_n(&mapState, &expected, 1u, false,
         __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-        while (__atomic_load_n(&initState, __ATOMIC_ACQUIRE) == 1) {
+        while (__atomic_load_n(&mapState, __ATOMIC_ACQUIRE) == 1) {
             IOSleep(1);
         }
-        return __atomic_load_n(&initState, __ATOMIC_ACQUIRE) == 2 ? 0 : -6;
+        return __atomic_load_n(&mapState, __ATOMIC_ACQUIRE) == 2 ? 0 : -12;
     }
 
     lock = IOSimpleLockAlloc();
@@ -114,11 +124,34 @@ static int initialize()
         mapping = memory->map(kIOMapAnywhere | kIOMapInhibitCache);
         memory->release();
     }
-    if (!mapping) {
-        __atomic_store_n(&initState, 3u, __ATOMIC_RELEASE);
+    if (!mapping || !mapping->getVirtualAddress()) {
+        OSSafeReleaseNULL(mapping);
+        if (lock) {
+            IOSimpleLockFree(lock);
+            lock = nullptr;
+        }
+        __atomic_store_n(&mapState, 3u, __ATOMIC_RELEASE);
         return -12;
     }
     base = mapping->getVirtualAddress();
+    __atomic_store_n(&mapState, 2u, __ATOMIC_RELEASE);
+    return 0;
+}
+
+static int initialize()
+{
+    int rc = mapPins();
+    if (rc) {
+        return rc;
+    }
+    uint32_t expected = 0;
+    if (!__atomic_compare_exchange_n(&initState, &expected, 1u, false,
+        __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        while (__atomic_load_n(&initState, __ATOMIC_ACQUIRE) == 1) {
+            IOSleep(1);
+        }
+        return __atomic_load_n(&initState, __ATOMIC_ACQUIRE) == 2 ? 0 : -6;
+    }
     uint32_t config = 0;
     uint64_t router = 0;
     IOReturn result = armcpu_spi_attach(240, false, interrupt, nullptr, &config, &router);
@@ -127,7 +160,102 @@ static int initialize()
     return result == kIOReturnSuccess ? 0 : -6;
 }
 
+static uint32_t fuelInput(unsigned line)
+{
+    // GPIO input with pull-up and a 2 mA drive setting.
+    return (fuel.config[line] & ~0x3ffu) | 3u;
+}
+
 } // namespace
+
+extern "C" int t733_tlmm_fuel_prepare(void *)
+{
+    int rc = mapPins();
+    if (rc) {
+        return rc;
+    }
+    IOInterruptState state = IOSimpleLockLockDisableInterrupt(lock);
+    if (fuel.reserved) {
+        IOSimpleLockUnlockEnableInterrupt(lock, state);
+        return -16;
+    }
+    for (unsigned line = 0; line < 2; ++line) {
+        const unsigned pin = kFuelSda + line;
+        fuel.config[line] = read(pin, 0);
+        fuel.io[line] = read(pin, 4);
+        fuel.intr[line] = read(pin, 8);
+        const uint32_t mode = fuel.config[line] & 0x3ffu;
+        // Accept the observed QUP03 mux or an already released GPIO.
+        if (pins[pin].handler || (fuel.intr[line] & kEnable) ||
+            (mode != 7 && mode != 3) || !(fuel.io[line] & 1u)) {
+            rc = -16;
+        }
+    }
+    if (!rc) {
+        fuel.reserved = true;
+        for (unsigned line = 0; line < 2; ++line) {
+            write(kFuelSda + line, 0, fuelInput(line));
+        }
+        if (read(kFuelSda, 0) != fuelInput(0) || read(kFuelSda + 1, 0) != fuelInput(1)) {
+            rc = -5;
+        }
+        for (unsigned line = 0; !rc && line < 2; ++line) {
+            const unsigned pin = kFuelSda + line;
+            write(pin, 4, fuel.io[line] & ~2u);
+            if (read(pin, 0) != fuelInput(line) || (read(pin, 4) & 2u)) {
+                rc = -5;
+            }
+        }
+    }
+    IOSimpleLockUnlockEnableInterrupt(lock, state);
+    if (!rc) {
+        IODelay(50);
+    }
+    printf("T733 fuel: GPIO I2C SDA12=%x->%x SCL13=%x->%x levels=%u/%u result=%d\n",
+        fuel.config[0], read(kFuelSda, 0), fuel.config[1], read(kFuelSda + 1, 0),
+        read(kFuelSda, 4) & 1u, read(kFuelSda + 1, 4) & 1u, rc);
+    return rc;
+}
+
+extern "C" void t733_tlmm_fuel_drive(void *, unsigned line, bool low)
+{
+    if (fuel.reserved && line < 2) {
+        write(kFuelSda + line, 0, fuelInput(line) | (low ? kFuelOutput : 0u));
+    }
+}
+
+extern "C" int t733_tlmm_fuel_read(void *, unsigned line)
+{
+    return fuel.reserved && line < 2 ? static_cast<int>(read(kFuelSda + line, 4) & 1u) : -22;
+}
+
+extern "C" int t733_tlmm_fuel_restore(void)
+{
+    if (!fuel.reserved) {
+        return 0;
+    }
+    IOInterruptState state = IOSimpleLockLockDisableInterrupt(lock);
+    bool owned = true;
+    for (unsigned line = 0; line < 2; ++line) {
+        const unsigned pin = kFuelSda + line;
+        if (pins[pin].handler || read(pin, 8) != fuel.intr[line] || read(pin, 0) != fuelInput(line)) {
+            owned = false;
+        }
+    }
+    if (owned) {
+        for (unsigned line = 0; line < 2; ++line) {
+            const unsigned pin = kFuelSda + line;
+            write(pin, 4, (read(pin, 4) & ~2u) | (fuel.io[line] & 2u));
+            write(pin, 0, fuel.config[line]);
+            if (read(pin, 0) != fuel.config[line] || ((read(pin, 4) ^ fuel.io[line]) & 2u)) {
+                owned = false;
+            }
+        }
+    }
+    fuel.reserved = !owned;
+    IOSimpleLockUnlockEnableInterrupt(lock, state);
+    return owned ? 0 : -5;
+}
 
 extern "C" int t733_tlmm_irq_register(unsigned pin, T733TlmmTrigger trigger,
     T733TlmmHandler handler, void *context)
@@ -140,6 +268,10 @@ extern "C" int t733_tlmm_irq_register(unsigned pin, T733TlmmTrigger trigger,
         return result;
     }
     IOInterruptState state = IOSimpleLockLockDisableInterrupt(lock);
+    if (fuel.reserved && (pin == kFuelSda || pin == kFuelSda + 1)) {
+        IOSimpleLockUnlockEnableInterrupt(lock, state);
+        return -16;
+    }
     if (pins[pin].handler) {
         IOSimpleLockUnlockEnableInterrupt(lock, state);
         return -16;
