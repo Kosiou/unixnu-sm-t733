@@ -269,3 +269,23 @@ runtime_identifiers = ["NativeAdrenoGpuPublished", "AGXDeviceUserClient"]
 build_stage = "embedded"
 build = []
 outputs = ["build/adreno6xx/libAdreno6xx.a"]
+
+# The unclocked SE13 handoff uses the board-owned GPIO host.
+[[component]]
+id = "NativeGeniI2c"
+kind = "driver"
+function = "Qualcomm GENI I2C FIFO and open-drain transfers"
+scope = "controller"
+repository = "https://github.com/RigoLigoRLC/unixnu-nativegenii2c.git"
+revision = "cd70c9c57824325ff8200a99ad62f13ec5f464a8"
+path = "drivers/NativeGeniI2c"
+hardware = ["Qualcomm GENI I2C"]
+os_abi = []
+board_dependencies = ["MMIO and clocks for GENI, board-owned pins for GPIO"]
+verified_devices = []
+dependencies = []
+source_files = ["NativeGeniI2c.cpp", "NativeGeniI2c.h"]
+runtime_identifiers = ["NativeGeniI2c"]
+build_stage = "embedded"
+build = []
+outputs = ["build/t733-display-power/libT733DisplayPower.a"]

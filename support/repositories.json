@@ -202,8 +202,8 @@
       "default_branch": "unixnu-sm-t733",
       "branch_base": null,
       "description": "Qualcomm GENI FIFO and open-drain I2C host driver for UniXNU on Samsung SM-T733",
-      "adaptation_commit": "c9185a7a469cd0297608633e30ab875e9a7c5e03",
-      "device_changes_pushed": true
+      "adaptation_commit": "cd70c9c57824325ff8200a99ad62f13ec5f464a8",
+      "device_changes_pushed": false
     },
     {
       "name": "unixnu-nativeqcomdsi",
