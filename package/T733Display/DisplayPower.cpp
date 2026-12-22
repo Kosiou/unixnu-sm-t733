@@ -4,6 +4,8 @@
 #include <kern/clock.h>
 #include <kern/thread_call.h>
 #include <pexpert/pexpert.h>
+#include <sys/errno.h>
+#include <sys/reboot.h>
 #include "QcomDsi.h"
 
 extern "C" int t733_touch_display_power(bool);
@@ -36,13 +38,19 @@ struct DisplayPower {
     bool powerRequested; // The framebuffer's power request gates brightness-driven wake.
     bool awake;
     bool boostEnabled;
-    bool blankGated;
+    bool blankGated; // Only a content completion or full sleep ends this hold.
+    unsigned deferredLevels;
     thread_call_t blankCall;
     unsigned blankEpoch;
     bool ready;
 };
 
 static DisplayPower panel;
+
+static bool panelReady()
+{
+    return __atomic_load_n(&panel.ready, __ATOMIC_ACQUIRE);
+}
 
 static uint32_t readRegister(void *context, uint32_t offset)
 {
@@ -157,6 +165,9 @@ static bool enableDisplayRegisterClocks(void)
 
 static int command(const uint8_t *bytes, size_t count)
 {
+    if (get_system_inshutdown()) {
+        return -ECANCELED;
+    }
     int result = qcom_dsi_dcs(&panel.dsi, bytes, count);
     if (result) {
         IOLog("T733 display: DCS=%02x result=%d status=%x interrupt=%x\n",
@@ -172,6 +183,9 @@ static int command(uint8_t opcode)
 
 static int boost(bool enabled)
 {
+    if (enabled && get_system_inshutdown()) {
+        return -ECANCELED;
+    }
     if (panel.boostEnabled == enabled) {
         return 0;
     }
@@ -181,7 +195,7 @@ static int boost(bool enabled)
     panel.boostEnabled = enabled;
     if (enabled) {
         IOSleep(1);
-        int result = t733_display_boost_voltage();
+        int result = get_system_inshutdown() ? -ECANCELED : t733_display_boost_voltage();
         if (result) {
             writeRegister(base, 4, readRegister(base, 4) & ~2u);
             panel.boostEnabled = false;
@@ -191,54 +205,87 @@ static int boost(bool enabled)
     return 0;
 }
 
+static int programLevel(uint32_t level);
+
+static bool currentBlankRequest(unsigned epoch)
+{
+    return __atomic_load_n(&panel.blankEpoch, __ATOMIC_ACQUIRE) == epoch &&
+        !get_system_inshutdown();
+}
+
+static bool boostLatch()
+{
+    // GPIO98 OUT is a command latch, not a voltage measurement.
+    return (readRegister(reinterpret_cast<void *>(panel.boost), 4) & 2u) != 0;
+}
+
+static int restoreBoost(unsigned epoch, unsigned &attempts)
+{
+    // Program the latest target while still dark. Retry only the boost
+    // transaction, never replay a partial DCS sequence.
+    if (panel.appliedLevel != panel.level) {
+        int result = programLevel(panel.level);
+        if (result) {
+            return result;
+        }
+    }
+    while (currentBlankRequest(epoch)) {
+        ++attempts;
+        int result = boost(true);
+        if (!result || attempts == 3 || !currentBlankRequest(epoch)) {
+            return result;
+        }
+        IOSleep(3);
+    }
+    return -ECANCELED;
+}
+
 // A validated all-layers-disabled swap can arrive without a CoreBrightness
-// fade. Leave the DSI, PWM value, shared rails and touch state alone. The
-// display work loop never waits on this lock or the boost controller.
+// fade. Hold only the boost off. A nonzero brightness change during the
+// hold updates panel.level, leaving the programmed PWM in appliedLevel.
+// The display work loop never waits on this lock or the boost controller.
 static void blankWorker(thread_call_param_t, thread_call_param_t argument)
 {
     const unsigned epoch = static_cast<unsigned>(reinterpret_cast<uintptr_t>(argument));
     const bool blank = (epoch & 1) != 0;
     IOLockLock(panel.lock);
-    if (__atomic_load_n(&panel.blankEpoch, __ATOMIC_ACQUIRE) != epoch) {
+    if (!currentBlankRequest(epoch)) {
         IOLockUnlock(panel.lock);
         return;
     }
     int result = 0;
+    unsigned attempts = 0;
+    bool superseded = false;
     const bool active = panel.powerRequested && panel.awake && panel.level;
     if (blank && active && panel.boostEnabled && panel.appliedLevel == panel.level) {
         result = boost(false);
         panel.blankGated = !result;
     } else if (!blank && panel.blankGated) {
         if (active && !panel.boostEnabled) {
-            for (unsigned i = 0; i < 3; ++i) {
-                result = boost(true);
-                if (!result || __atomic_load_n(&panel.blankEpoch, __ATOMIC_ACQUIRE) != epoch) {
-                    break;
-                }
-                IOSleep(3);
-            }
-            if (result) {
+            result = restoreBoost(epoch, attempts);
+            superseded = !currentBlankRequest(epoch);
+            if (superseded) {
+                // A newer blank may have arrived while programming the
+                // MAX77816. Keep the hold for the next content worker.
+                boost(false);
+                result = -ECANCELED;
+            } else if (result) {
                 panel.appliedLevel = UINT32_MAX;
             }
         }
-        panel.blankGated = false;
+        panel.blankGated = superseded;
     }
     const bool awake = panel.awake, enabled = panel.boostEnabled, gated = panel.blankGated;
-    const unsigned level = panel.level;
+    const unsigned level = panel.level, applied = panel.appliedLevel, deferred = panel.deferredLevels;
+    const bool latch = boostLatch();
     IOLockUnlock(panel.lock);
-    IOLog("T733 display: blank=%u epoch=%u awake=%u level=%u boost=%u gated=%u result=%d\n",
-        blank, epoch, awake, level, enabled, gated, result);
+    IOLog("T733 display: blank=%u epoch=%u awake=%u level=%u boost=%u gated=%u result=%d "
+          "applied=%u latch=%u deferred=%u attempts=%u stale=%u\n",
+        blank, epoch, awake, level, enabled, gated, result, applied, latch, deferred, attempts, superseded);
 }
 
-static int brightness(uint32_t level)
+static int programLevel(uint32_t level)
 {
-    if (panel.appliedLevel == level && panel.boostEnabled == (level != 0)) {
-        return 0;
-    }
-    int result = boost(level != 0);
-    if (result) {
-        return result;
-    }
     uint32_t pwm = 0;
     if (level > 125) {
         pwm = 1200 + (level - 125) * 2031 / 130;
@@ -251,7 +298,7 @@ static int brightness(uint32_t level)
     const uint8_t control[] = {0x53, static_cast<uint8_t>(level > 14 ? 0x2c : 0x24)};
     const bool controlChanged = panel.appliedLevel == UINT32_MAX ||
         (panel.appliedLevel > 14) != (level > 14);
-    result = command(payload, sizeof(payload));
+    int result = command(payload, sizeof(payload));
     // The panel keeps 0x53 until its dimming mode changes or it resumes.
     if (!result && controlChanged) {
         result = command(control, sizeof(control));
@@ -261,9 +308,21 @@ static int brightness(uint32_t level)
         panel.appliedLevel = UINT32_MAX;
     } else {
         panel.appliedLevel = level;
-        panel.blankGated = false;
     }
     return result;
+}
+
+static int brightness(uint32_t level)
+{
+    if (panel.blankGated && level) {
+        ++panel.deferredLevels;
+        return 0;
+    }
+    if (panel.appliedLevel == level && panel.boostEnabled == (level != 0)) {
+        return 0;
+    }
+    int result = boost(level != 0);
+    return result ? result : programLevel(level);
 }
 
 // The caller holds panel.lock across DSI commands and the touch worker request.
@@ -315,7 +374,7 @@ static int setPanelAwake(bool awake)
 
 extern "C" bool t733_display_power_start(void)
 {
-    if (panel.ready) {
+    if (panelReady()) {
         return true;
     }
     unsigned enabled = 0;
@@ -354,14 +413,15 @@ extern "C" bool t733_display_power_start(void)
     panel.appliedLevel = UINT32_MAX;
     panel.powerRequested = true;
     panel.awake = true;
-    panel.boostEnabled = (readRegister(reinterpret_cast<void *>(panel.boost), 4) & 2) != 0;
-    panel.ready = true;
+    panel.boostEnabled = boostLatch();
     unsigned gate = 0;
     if (PE_parse_boot_argn("t733-blank-boost", &gate, sizeof(gate)) && gate == 1) {
-        thread_call_t call = thread_call_allocate(blankWorker, nullptr);
+        thread_call_t call = thread_call_allocate_with_options(blankWorker, nullptr,
+            THREAD_CALL_PRIORITY_HIGH, THREAD_CALL_OPTIONS_ONCE);
         __atomic_store_n(&panel.blankCall, call, __ATOMIC_RELEASE);
         IOLog("T733 display: blank boost worker=%u delay-ms=1500\n", call != nullptr);
     }
+    __atomic_store_n(&panel.ready, true, __ATOMIC_RELEASE);
     IOLog("T733 display: DSI0 FIFO and MAX77816/GPIO98 ready; shared rails retained\n");
     return true;
 }
@@ -376,7 +436,7 @@ extern "C" void t733_display_blank(bool blank)
         return;
     }
     const unsigned old = __atomic_load_n(&panel.blankEpoch, __ATOMIC_RELAXED);
-    if (static_cast<bool>(old & 1u) == blank) {
+    if (static_cast<bool>(old & 1u) == blank || get_system_inshutdown()) {
         return;
     }
     const unsigned epoch = old + 1u;
@@ -393,7 +453,7 @@ extern "C" void t733_display_blank(bool blank)
 
 extern "C" IOReturn t733_display_set_brightness(uint32_t value, uint32_t maximum)
 {
-    if (!panel.ready) {
+    if (!panelReady()) {
         return kIOReturnNotReady;
     }
     if (!maximum || value > maximum) {
@@ -401,7 +461,12 @@ extern "C" IOReturn t733_display_set_brightness(uint32_t value, uint32_t maximum
     }
     const uint32_t level = static_cast<uint32_t>((static_cast<uint64_t>(value) * 255 + maximum / 2) / maximum);
     IOLockLock(panel.lock);
-    bool changed = panel.level != level || (panel.awake && panel.appliedLevel != level);
+    if (get_system_inshutdown()) {
+        IOLockUnlock(panel.lock);
+        return kIOReturnNotReady;
+    }
+    bool changed = panel.level != level ||
+        (panel.awake && !panel.blankGated && panel.appliedLevel != level);
     panel.level = level;
     // CoreBrightness fades to zero when blanking an asserted display. The
     // framebuffer remains powered for rendering, while its panel can sleep.
@@ -437,10 +502,14 @@ extern "C" IOReturn t733_display_set_millinits(uint32_t milliNits, uint32_t *pla
 
 extern "C" IOReturn t733_display_set_power(bool awake)
 {
-    if (!panel.ready) {
+    if (!panelReady()) {
         return kIOReturnNotReady;
     }
     IOLockLock(panel.lock);
+    if (get_system_inshutdown()) {
+        IOLockUnlock(panel.lock);
+        return kIOReturnNotReady;
+    }
     panel.powerRequested = awake;
     int result = setPanelAwake(awake && panel.level != 0);
     IOLockUnlock(panel.lock);
@@ -450,19 +519,22 @@ extern "C" IOReturn t733_display_set_power(bool awake)
 
 extern "C" void t733_display_dump(void)
 {
-    if (!panel.ready || !IOLockTryLock(panel.lock)) {
-        IOLog("T733 display: snapshot unavailable ready=%u\n", panel.ready);
+    const bool ready = panelReady();
+    if (!ready || !IOLockTryLock(panel.lock)) {
+        IOLog("T733 display: snapshot unavailable ready=%u\n", ready);
         return;
     }
     const unsigned level = panel.level, applied = panel.appliedLevel;
     const bool awake = panel.awake, enabled = panel.boostEnabled;
     const bool gated = panel.blankGated, requested = panel.powerRequested;
+    const bool latch = boostLatch();
+    const unsigned deferred = panel.deferredLevels;
     const unsigned epoch = __atomic_load_n(&panel.blankEpoch, __ATOMIC_ACQUIRE);
     IOLockUnlock(panel.lock);
     IOLog("T733 display: snapshot ready=%u awake=%u brightness=%u applied=%u boost=%u\n",
-          panel.ready, awake, level, applied, enabled);
-    IOLog("T733 display: blank epoch=%u gated=%u requested=%u\n",
-          epoch, gated, requested);
+          ready, awake, level, applied, enabled);
+    IOLog("T733 display: blank epoch=%u gated=%u requested=%u latch=%u deferred=%u\n",
+          epoch, gated, requested, latch, deferred);
     t733_display_i2c_dump();
     if (panel.gcc) {
         void *base = reinterpret_cast<void *>(panel.gcc);
