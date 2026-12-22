@@ -106,8 +106,8 @@
       "default_branch": "unixnu-sm-t733",
       "branch_base": "8666a9950c9699b368931d18cac92c0fdb2ce9c0",
       "description": "DPU IOSurface scanout and native MobileFramebuffer presentation for Samsung Galaxy Tab S7 FE Wi-Fi (SM-T733).",
-      "adaptation_commit": "9e61131843529e3d5deb4466b26468c8e9628ce5",
-      "device_changes_pushed": true
+      "adaptation_commit": "7f0c04aba0348d7add8dfb03870704095043c5b3",
+      "device_changes_pushed": false
     },
     {
       "name": "unixnu-nativeramblock",
