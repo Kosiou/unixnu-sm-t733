@@ -106,10 +106,8 @@ static bool markEdge(OSObject *event)
     if (mask & 2) {
         ++lifecycleChanges;
         if (lifecycleChanges <= 64 || !(lifecycleChanges % 128)) {
-            printf("T733 touch: HID lifecycle=%u id=%u touch=%u mask=%x x=%d y=%d\n",
-                lifecycleChanges, id, down, mask,
-                eventCall<int32_t, uint32_t, IOOptionBits>(event, 25, kX, 0),
-                eventCall<int32_t, uint32_t, IOOptionBits>(event, 25, kY, 0));
+            printf("T733 touch: HID lifecycle=%u id=%u touch=%u mask=%x\n",
+                lifecycleChanges, id, down, mask);
         }
     }
     if ((mask & 2) && down) {
@@ -237,6 +235,11 @@ class T733TouchHid : public IOHIDDevice {
     unsigned transform = 0;
     struct Fts8203Frame previous = {};
 
+    struct Release {
+        unsigned before, after;
+        bool observed;
+    };
+
     bool bindEvents()
     {
         if (ready) {
@@ -361,6 +364,30 @@ class T733TouchHid : public IOHIDDevice {
         return result;
     }
 
+    // Only this work loop owns the last set actually accepted by IOHID.
+    // A sensor frame, including a failed submission, cannot replace it.
+    static IOReturn releaseAction(OSObject *owner, void *context, void *, void *, void *)
+    {
+        T733TouchHid *self = OSDynamicCast(T733TouchHid, owner);
+        Release *record = static_cast<Release *>(context);
+        if (!self || !record) {
+            return kIOReturnNotReady;
+        }
+        record->before = __builtin_popcount(self->previous.active);
+        record->observed = true;
+        IOReturn result = kIOReturnSuccess;
+        if (self->previous.active) {
+            struct Fts8203Frame ended = {};
+            ended.up = self->previous.active;
+            result = deliver(owner, &ended, nullptr, nullptr, nullptr);
+        } else if (!self->ready) {
+            // Allow late binding even when the first firmware IRQ is quiet.
+            self->bindEvents();
+        }
+        record->after = __builtin_popcount(self->previous.active);
+        return result;
+    }
+
 public:
     IOWorkLoop *getWorkLoop() const override
     {
@@ -419,10 +446,38 @@ public:
     {
         return loop->runAction(deliver, this, const_cast<struct Fts8203Frame *>(frame));
     }
+
+    bool releaseContacts(unsigned reason, unsigned request)
+    {
+        // No SPI transaction or power request is repeated. Sleep only
+        // outside the work loop, and only for a failed all-up report.
+        IOReturn result = kIOReturnNotReady;
+        Release record = {};
+        unsigned attempts = 0;
+        bool complete = false;
+        do {
+            if (attempts++) {
+                IOSleep(2);
+            }
+            record = {};
+            result = loop->runAction(releaseAction, this, &record);
+            complete = result == kIOReturnSuccess && record.observed && !record.after;
+        } while (!complete && attempts < 3);
+        if (reason || attempts > 1) {
+            printf("T733 touch: HID release reason=%u request=%u before=%u after=%u attempts=%u observed=%u result=%x\n",
+                reason, request, record.before, record.after, attempts, record.observed, result);
+        }
+        return complete;
+    }
 };
 
 OSDefineMetaClassAndStructors(T733TouchHid, IOHIDDevice)
 static T733TouchHid *touchDevice;
+
+extern "C" bool t733_touch_hid_release(unsigned reason, unsigned request)
+{
+    return touchDevice && touchDevice->releaseContacts(reason, request);
+}
 
 extern "C" bool t733_touch_hid_start(void)
 {
