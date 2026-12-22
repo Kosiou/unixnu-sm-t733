@@ -27,6 +27,7 @@ enum {
     LogSlotFirst = 33,
     LogSlotBlocks = 16,
     LogPeriodMs = 2000,
+    LogCheckPolls = 30,
 };
 
 // BootLogHeader describes the committed message buffer and text slots.
@@ -60,12 +61,16 @@ ticks(void)
     return value;
 }
 
+// The writer owns message_buffer between synchronous UFS requests. Compare
+// actual bytes, since the kernel's circular index can return to its old value.
+// After any failed commit the caller unconditionally writes the next snapshot.
 static uint32_t
-copy_messages(void)
+copy_messages(bool *changed)
 {
-    memset(message_buffer, 0, sizeof(message_buffer));
+    *changed = false;
     struct msgbuf *buffer = msgbufp;
     if (!buffer || !buffer->msg_bufc || buffer->msg_size <= 0) {
+        memset(message_buffer, 0, sizeof(message_buffer));
         return 0;
     }
 
@@ -78,12 +83,23 @@ copy_messages(void)
     int first = (next + size - kept) % size;
     uint32_t copied = 0;
     for (int index = 0; index < kept; ++index) {
-        char value = buffer->msg_bufc[(first + index) % size];
+        uint8_t value = (uint8_t)buffer->msg_bufc[(first + index) % size];
         if (value) {
+            *changed |= message_buffer[copied] != value;
             message_buffer[copied++] = value;
         }
     }
+    memset(message_buffer + copied, 0, sizeof(message_buffer) - copied);
     return copied;
+}
+
+static void
+wait_for_poll(void)
+{
+    for (unsigned waited = 0; waited < LogPeriodMs &&
+            !os_atomic_load(&shutdown_requested, acquire); waited += 100) {
+        IOSleep(100);
+    }
 }
 
 // The panic record occupies the final block, outside the normal slot ring.
@@ -173,7 +189,7 @@ writer(void *argument, wait_result_t result)
     uint64_t cursor = 0;
     uint64_t final_cursor = 0;
     bool finishing = false;
-    uint32_t errors = 0;
+    uint32_t errors = 0, idle_polls = 0, polls_until_check = LogCheckPolls;
     os_atomic_store(&window_ready, 1, release);
     printf("T733 BootLog: LUN0 LBA %llu, %llu blocks, interval %ums\n",
         first, blocks, (unsigned)LogPeriodMs);
@@ -185,25 +201,41 @@ writer(void *argument, wait_result_t result)
         }
         if (!finishing && os_atomic_load(&shutdown_requested, acquire)) {
             finishing = true;
+            printf("T733 BootLog: drain rounds=%u slots=%u idle=%u failed=%u\n",
+                header.rounds, header.slots_written, idle_polls, header.write_errors);
             final_cursor = &native_usb_log_total ? native_usb_log_total() : cursor;
         }
+        // GPT checks remain scheduled by polls, including idle ones. Keep
+        // the first image, one per check and the entire shutdown drain.
+        const bool check = --polls_until_check == 0;
+        const bool console = &native_usb_log_copy && &native_usb_log_total;
+        const uint64_t end = finishing ? final_cursor : (console ? native_usb_log_total() : cursor);
+        bool changed;
+        uint32_t bytes = copy_messages(&changed);
+        if (!finishing && !check && header.slots_written && !errors &&
+            console && cursor == end && !changed && bytes == header.msg_bytes) {
+            ++idle_polls;
+            wait_for_poll();
+            continue;
+        }
+        header.msg_bytes = bytes;
         header.uptime_s = (uint32_t)((ticks() - boot_id) / frequency);
         memset(slot_buffer, 0, sizeof(slot_buffer));
         int count = snprintf((char *)slot_buffer, sizeof(slot_buffer),
             "#slot %u t=%us tag=%s\n[console]\n",
             header.slots_written, header.uptime_s, header.tag);
         unsigned used = (unsigned)count;
-        if (&native_usb_log_copy && &native_usb_log_total) {
-            uint64_t end = finishing ? final_cursor : native_usb_log_total();
-            while (cursor < end && used < sizeof(slot_buffer) - 1) {
+        uint64_t next_cursor = cursor;
+        if (console) {
+            while (next_cursor < end && used < sizeof(slot_buffer) - 1) {
                 unsigned capacity = (unsigned)sizeof(slot_buffer) - 1 - used;
                 if (capacity > LogBlock) {
                     capacity = LogBlock;
                 }
-                if (capacity > end - cursor) {
-                    capacity = (unsigned)(end - cursor);
+                if (capacity > end - next_cursor) {
+                    capacity = (unsigned)(end - next_cursor);
                 }
-                unsigned copied = native_usb_log_copy(&cursor,
+                unsigned copied = native_usb_log_copy(&next_cursor,
                     (char *)slot_buffer + used, capacity);
                 if (!copied) {
                     break;
@@ -215,15 +247,16 @@ writer(void *argument, wait_result_t result)
         int ok = native_ufs_log_write(LogSlotFirst +
             (uint64_t)(header.slots_written % header.slot_count) * LogSlotBlocks,
             LogSlotBlocks, slot_buffer);
-        header.msg_bytes = copy_messages();
         ok = native_ufs_log_write(LogMsgFirst, LogMsgBlocks, message_buffer) && ok;
         ++header.rounds;
-        if (ok) {
+        const bool payload_ok = ok;
+        if (payload_ok) {
             ++header.slots_written;
         } else {
             ++header.write_errors;
         }
-        if (!(header.rounds % 30)) {
+        if (check) {
+            polls_until_check = LogCheckPolls;
             header.gpt_last = native_ufs_store_gpt_check();
         }
         if (header.gpt_last != header.gpt_open) {
@@ -233,6 +266,14 @@ writer(void *argument, wait_result_t result)
         memcpy(header_buffer, &header, sizeof(header));
         ok = native_ufs_log_write(0, 1, header_buffer) && ok;
         ok = native_ufs_log_sync() && ok;
+        if (ok) {
+            cursor = next_cursor;
+        } else if (payload_ok) {
+            // Account for a failed header or flush in the next header.
+            // Leave both the slot sequence and console cursor uncommitted.
+            --header.slots_written;
+            ++header.write_errors;
+        }
         errors = ok ? 0 : errors + 1;
         if (finishing) {
             if (!ok || header.state == 4) {
@@ -248,9 +289,7 @@ writer(void *argument, wait_result_t result)
             printf("T733 BootLog: stopped errors=%u GPT=%u\n", errors, header.gpt_last);
             break;
         }
-        for (unsigned waited = 0; waited < LogPeriodMs && !os_atomic_load(&shutdown_requested, acquire); waited += 100) {
-            IOSleep(100);
-        }
+        wait_for_poll();
     }
 
 done:
