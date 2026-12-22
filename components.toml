@@ -249,3 +249,23 @@ runtime_identifiers = ["T733CpuPower", "T733Battery", "T733Touch", "T733PmicKeys
 build_stage = "embedded"
 build = []
 outputs = ["build/t733-cpu-power/libT733CpuPower.a", "build/t733-touch-input/libT733Touch.a", "build/t733-battery/libT733Battery.a", "build/t733-pmic-keys/libT733PmicKeys.a", "build/t733-display-power/libT733DisplayPower.a", "build/t733-boot-log/libT733BootLog.a"]
+
+# The T733 driver has a device-local update to the shared GPU revision.
+[[component]]
+id = "Adreno6xx"
+kind = "driver"
+function = "A642L GMU power, SMMU memory and command processor submission"
+scope = "gpu"
+repository = "https://github.com/RigoLigoRLC/unixnu-adreno6xx.git"
+revision = "abb0b94371fc5a3f5cdf1770112a5cff018040a6"
+path = "drivers/Adreno6xx"
+hardware = ["Adreno 642L", "SM7325"]
+os_abi = ["ipados-17.7.11-21H461"]
+board_dependencies = ["A660 GMU, SQE and ZAP firmware", "GPU power resources", "GPU and GMU stream ownership"]
+verified_devices = []
+dependencies = ["ArmSmmu4K", "AdrenoPM4", "AdrenoFirmware"]
+source_files = ["NativeAdrenoService.cpp", "NativeAdrenoA6xxZap.cpp", "NativeAdrenoA6xxGmu.cpp", "NativeAdrenoA6xxPower.cpp", "NativeAdrenoScheduler.cpp", "NativeAdrenoScheduler.h", "NativeAdrenoDisplay.h", "NativeAdrenoGpuProfile.cpp", "NativeAdrenoGpuProfile.h", "NativeAdrenoTaskPolicy.c", "NativeAdrenoTaskPolicy.h"]
+runtime_identifiers = ["NativeAdrenoGpuPublished", "AGXDeviceUserClient"]
+build_stage = "embedded"
+build = []
+outputs = ["build/adreno6xx/libAdreno6xx.a"]

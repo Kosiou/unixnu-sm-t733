@@ -238,8 +238,8 @@
       "default_branch": "unixnu-sm-t733",
       "branch_base": "6fa7bae2a5b3b523e790eb3e0348af4d98969e4d",
       "description": "A642L GPU backend for UniXNU on Samsung Galaxy Tab S7 FE Wi-Fi (SM-T733, SM7325).",
-      "adaptation_commit": "fa0622067e875828abcc1a4c43e7d1ff62227b31",
-      "device_changes_pushed": true
+      "adaptation_commit": "abb0b94371fc5a3f5cdf1770112a5cff018040a6",
+      "device_changes_pushed": false
     },
     {
       "name": "unixnu-arm-smmu4k",
