@@ -6,6 +6,7 @@ native-t733-display-bind.patch
 native-t733-framebuffer.patch
 native-text-repage.patch
 native-union-root-reference.patch
+native-t733-systemos-shutdown.patch
 native-usb-debug.patch
 native-usb-exec-events.patch
 native-usb-stack-region.patch
