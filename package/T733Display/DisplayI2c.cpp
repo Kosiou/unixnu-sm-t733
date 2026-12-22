@@ -115,6 +115,11 @@ extern "C" int t733_display_i2c_start(void)
     return result;
 }
 
+extern "C" void t733_display_i2c_dump(void)
+{
+    native_geni_i2c_dump(bus);
+}
+
 extern "C" int t733_display_boost_voltage(void)
 {
     if (!bus) {

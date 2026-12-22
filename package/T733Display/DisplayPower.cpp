@@ -8,6 +8,7 @@
 
 extern "C" int t733_touch_display_power(bool);
 extern "C" int t733_display_i2c_start(void);
+extern "C" void t733_display_i2c_dump(void);
 extern "C" int t733_display_boost_voltage(void);
 
 namespace {
@@ -462,6 +463,7 @@ extern "C" void t733_display_dump(void)
           panel.ready, awake, level, applied, enabled);
     IOLog("T733 display: blank epoch=%u gated=%u requested=%u\n",
           epoch, gated, requested);
+    t733_display_i2c_dump();
     if (panel.gcc) {
         void *base = reinterpret_cast<void *>(panel.gcc);
         IOLog("T733 display: GCC DISP_AHB=%x DISP_XO=%x DISP_HF_AXI=%x DISP_SF_AXI=%x\n",
