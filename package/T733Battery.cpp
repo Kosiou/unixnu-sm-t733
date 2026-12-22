@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 #include "T733FuelGauge.h"
 #include "T733Tlmm.h"
+#include "T733WorkerStop.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -26,6 +27,7 @@ struct BatteryInterrupt {
 };
 
 static BatteryInterrupt batteryInterrupt;
+static T733WorkerStop batteryStop;
 static constexpr unsigned kBatteryGPIO = 54;
 
 static void batteryInterruptHandler(unsigned, void *)
@@ -55,19 +57,6 @@ static void maskBatteryInterrupt(void)
 static bool rearmBatteryInterrupt(void)
 {
     return t733_tlmm_irq_rearm(kBatteryGPIO);
-}
-
-static void waitForBatteryEvent(unsigned milliseconds)
-{
-    uint64_t deadline = 0;
-    clock_interval_to_deadline(milliseconds, NSEC_PER_MSEC, &deadline);
-    assert_wait_deadline(reinterpret_cast<event_t>(&batteryInterrupt.pending),
-        THREAD_UNINT, deadline);
-    // Publishing the wait before checking pending closes the interrupt/wait race.
-    if (__atomic_load_n(&batteryInterrupt.pending, __ATOMIC_ACQUIRE)) {
-        clear_wait(current_thread(), THREAD_AWAKENED);
-    }
-    thread_block(THREAD_CONTINUE_NULL);
 }
 
 // T733Battery publishes SM5714 measurements through the native power-source API.
@@ -227,6 +216,11 @@ static void batteryWorker(void *, wait_result_t)
         thread_terminate(current_thread());
         return;
     }
+    if (batteryStop.stopping()) {
+        provider->release();
+        thread_terminate(current_thread());
+        return;
+    }
 
     void *handle = OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if (!handle) {
@@ -255,13 +249,15 @@ static void batteryWorker(void *, wait_result_t)
     }
     provider->release();
 
+    const bool watching = batteryStop.watch(batteryInterrupt.pending);
+    printf("T733 battery: shutdown observer=%u\n", watching);
     bool initialized = false;
     bool irqConfigured = false;
     unsigned attempts = 0;
     unsigned irqAttempts = 0;
     uint32_t lastIRQCount = 0;
     unsigned drainFailures = 0;
-    for (;;) {
+    while (!batteryStop.stopping()) {
         __atomic_exchange_n(&batteryInterrupt.pending, 0u, __ATOMIC_ACQ_REL);
         if (!initialized) {
             int result = t733_fuel_gauge_init();
@@ -271,14 +267,17 @@ static void batteryWorker(void *, wait_result_t)
                 printf("T733 battery: hardware init=%d attempt=%u\n", result, attempts);
             }
             if (!initialized) {
-                IOSleep(5000);
+                batteryStop.wait(5000);
                 continue;
             }
         }
 
+        if (batteryStop.stopping()) {
+            break;
+        }
         if (!irqConfigured) {
             ++irqAttempts;
-            if (attachBatteryInterrupt()) {
+            if (attachBatteryInterrupt() && !batteryStop.stopping()) {
                 int result = t733_fuel_gauge_irq_setup();
                 irqConfigured = result == 0;
                 if (irqConfigured || irqAttempts == 1 || !(irqAttempts % 12)) {
@@ -287,6 +286,9 @@ static void batteryWorker(void *, wait_result_t)
             }
         }
 
+        if (batteryStop.stopping()) {
+            break;
+        }
         T733FuelGaugeIRQ irq = {};
         int drainResult = 0;
         if (irqConfigured) {
@@ -294,10 +296,19 @@ static void batteryWorker(void *, wait_result_t)
             drainResult = t733_fuel_gauge_irq_drain(&irq);
         }
 
+        if (batteryStop.stopping()) {
+            break;
+        }
         T733FuelGaugeSample sample = {};
         int result = t733_fuel_gauge_read(&sample);
+        if (batteryStop.stopping()) {
+            break;
+        }
         battery->acceptSample(sample, result);
 
+        if (batteryStop.stopping()) {
+            break;
+        }
         unsigned waitMilliseconds = 5000;
         if (irqConfigured) {
             bool armed = !drainResult && rearmBatteryInterrupt();
@@ -322,8 +333,16 @@ static void batteryWorker(void *, wait_result_t)
             }
             lastIRQCount = count;
         }
-        waitForBatteryEvent(waitMilliseconds);
+        batteryStop.wait(waitMilliseconds);
     }
+
+    // No more transfers or registry updates. Retain the published source,
+    // the released bus and the charger settings through platform power-off.
+    const bool masked = batteryInterrupt.attached &&
+        t733_tlmm_irq_quiesce(kBatteryGPIO, batteryInterruptHandler);
+    printf("T733 battery: shutdown irq=%u masked=%u initialized=%u\n",
+        batteryInterrupt.attached, masked, initialized);
+    thread_terminate(current_thread());
 }
 
 extern "C" void t733_battery_start(void)

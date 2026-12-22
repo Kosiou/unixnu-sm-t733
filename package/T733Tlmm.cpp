@@ -25,6 +25,7 @@ struct TlmmPin {
     T733TlmmHandler handler;
     void *context;
     T733TlmmTrigger trigger;
+    bool quiesced;
     uint32_t deliveries;
     uint32_t deferredEdges;
     uint32_t unowned;
@@ -93,7 +94,9 @@ static void interrupt(void *)
             ack(pin);
             handler = pins[pin].handler;
             context = pins[pin].context;
-            if (handler) {
+            if (pins[pin].quiesced) {
+                handler = nullptr;
+            } else if (handler) {
                 ++pins[pin].deliveries;
             } else {
                 ++pins[pin].unowned;
@@ -317,6 +320,26 @@ extern "C" void t733_tlmm_irq_mask(unsigned pin)
     IOSimpleLockUnlockEnableInterrupt(lock, state);
 }
 
+extern "C" bool t733_tlmm_irq_quiesce(unsigned pin, T733TlmmHandler owner)
+{
+    if (!ready(pin) || !owner) {
+        return false;
+    }
+    IOInterruptState state = IOSimpleLockLockDisableInterrupt(lock);
+    bool masked = false;
+    TlmmPin &entry = pins[pin];
+    if (entry.handler == owner) {
+        entry.quiesced = true;
+        const uint32_t config = read(pin, 8);
+        if ((config & (7u << 5)) == kApps) {
+            write(pin, 8, config & ~kEnable);
+            masked = read(pin, 8) == (config & ~kEnable);
+        }
+    }
+    IOSimpleLockUnlockEnableInterrupt(lock, state);
+    return masked;
+}
+
 extern "C" void t733_tlmm_irq_ack(unsigned pin)
 {
     if (!ready(pin)) {
@@ -339,7 +362,7 @@ extern "C" bool t733_tlmm_irq_rearm(unsigned pin)
     bool armed = false;
     IOInterruptState state = IOSimpleLockLockDisableInterrupt(lock);
     TlmmPin &entry = pins[pin];
-    if (entry.handler) {
+    if (entry.handler && !entry.quiesced) {
         mask(pin);
         bool level = (read(pin, 4) & 1) != 0;
         bool edge = entry.trigger >= T733_TLMM_EDGE_FALLING;

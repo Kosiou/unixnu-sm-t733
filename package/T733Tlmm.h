@@ -31,6 +31,11 @@ int t733_tlmm_irq_register(unsigned pin, enum T733TlmmTrigger trigger,
  * already latched at rearm is acknowledged and delivered with the pin still masked.
  */
 void t733_tlmm_irq_mask(unsigned pin);
+/* Permanently inhibit rearming the calling consumer's registered IRQ at
+ * system shutdown. The boot-lifetime context remains valid for a callback
+ * that had already been dispatched. No latch or shared interrupt is cleared.
+ */
+bool t733_tlmm_irq_quiesce(unsigned pin, T733TlmmHandler owner);
 void t733_tlmm_irq_ack(unsigned pin);
 bool t733_tlmm_irq_rearm(unsigned pin);
 int t733_tlmm_level(unsigned pin);

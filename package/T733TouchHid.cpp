@@ -13,6 +13,7 @@
 #include <libkern/c++/OSUnserialize.h>
 #include <mach/kmod.h>
 #include <pexpert/pexpert.h>
+#include <sys/reboot.h>
 
 extern "C" {
 #include "Fts8203.h"
@@ -380,7 +381,7 @@ class T733TouchHid : public IOHIDDevice {
             struct Fts8203Frame ended = {};
             ended.up = self->previous.active;
             result = deliver(owner, &ended, nullptr, nullptr, nullptr);
-        } else if (!self->ready) {
+        } else if (!self->ready && !get_system_inshutdown()) {
             // Allow late binding even when the first firmware IRQ is quiet.
             self->bindEvents();
         }

@@ -4,9 +4,11 @@
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include "T733Tlmm.h"
+#include "T733WorkerStop.h"
 #include <kern/sched_prim.h>
 #include <kern/thread.h>
 #include <pexpert/pexpert.h>
+#include <sys/errno.h>
 
 extern "C" {
 #include "GeniSpi.h"
@@ -38,6 +40,7 @@ static uint32_t touchReady;
 static uint32_t powerRequest;
 static uint32_t powerCompleted;
 static int powerResult;
+static T733WorkerStop touchStop;
 
 static uint32_t read32(uintptr_t base, uint32_t offset)
 {
@@ -259,7 +262,7 @@ static void reportFrameFailure(int result, unsigned failures)
 }
 
 enum : uint32_t { kFramePending = 1, kPowerPending = 2 };
-enum : unsigned { kUntouch, kSleep, kResume, kReadError, kPendingRelease };
+enum : unsigned { kUntouch, kSleep, kResume, kReadError, kPendingRelease, kShutdown };
 static uint32_t touchPending;
 
 static void notifyWorker(uint32_t events)
@@ -287,17 +290,14 @@ static void armTouchAfterFirmware(void)
 
 static uint32_t waitForTouchEvent(void)
 {
-    for (;;) {
+    while (!touchStop.stopping()) {
         const uint32_t pending = __atomic_exchange_n(&touchPending, 0u, __ATOMIC_ACQ_REL);
         if (pending) {
             return pending;
         }
-        assert_wait(reinterpret_cast<event_t>(&touchPending), THREAD_UNINT);
-        if (__atomic_load_n(&touchPending, __ATOMIC_ACQUIRE)) {
-            clear_wait(current_thread(), THREAD_AWAKENED);
-        }
-        thread_block(THREAD_CONTINUE_NULL);
+        touchStop.wait(0);
     }
+    return 0;
 }
 
 static void worker(void *, wait_result_t)
@@ -312,11 +312,23 @@ static void worker(void *, wait_result_t)
     }
     bsd->release();
 
+    const bool watching = touchStop.watch(touchPending);
+    printf("T733 touch: shutdown observer=%u\n", watching);
+    if (touchStop.stopping()) {
+        thread_terminate(current_thread());
+        return;
+    }
     int result = configure();
-    if (!result) {
+    if (!result && !touchStop.stopping()) {
         result = fts8203_start(&board.chip, t733_touch_firmware, t733_touch_firmware_size);
     }
-    if (result || !t733_touch_hid_start()) {
+    if (!result && !touchStop.stopping() && !t733_touch_hid_start()) {
+        result = -ENODEV;
+    }
+    if (result || touchStop.stopping()) {
+        if (!result) {
+            result = -ECANCELED;
+        }
         printf("T733 touch: initialization stopped result=%d\n", result);
         thread_terminate(current_thread());
         return;
@@ -327,12 +339,16 @@ static void worker(void *, wait_result_t)
         thread_terminate(current_thread());
         return;
     }
-    // Give IOHID an opportunity to bind without issuing a synthetic SPI read.
-    t733_touch_hid_release(kUntouch, 0);
-    armTouchAfterFirmware();
-    __atomic_store_n(&touchReady, 1u, __ATOMIC_RELEASE);
-    notifyWorker(kPowerPending);
-    printf("T733 touch: FT8203 scanning 1600x2560 SPI=4800000 PIO IRQ81 worker\n");
+    if (!touchStop.stopping()) {
+        // Give IOHID an opportunity to bind without issuing a synthetic SPI read.
+        t733_touch_hid_release(kUntouch, 0);
+    }
+    if (!touchStop.stopping()) {
+        armTouchAfterFirmware();
+        __atomic_store_n(&touchReady, 1u, __ATOMIC_RELEASE);
+        notifyWorker(kPowerPending);
+        printf("T733 touch: FT8203 scanning 1600x2560 SPI=4800000 PIO IRQ81 worker\n");
+    }
 
     unsigned failures = 0;
     unsigned recoveries = 0;
@@ -343,6 +359,9 @@ static void worker(void *, wait_result_t)
     bool deferredEmpty = false;
     for (;;) {
         const uint32_t events = waitForTouchEvent();
+        if (touchStop.stopping()) {
+            break;
+        }
         const uint32_t request = __atomic_load_n(&powerRequest, __ATOMIC_ACQUIRE);
         const bool wanted = __atomic_load_n(&displayAwake, __ATOMIC_ACQUIRE) != 0;
         if ((events & kPowerPending) && wanted != awake) {
@@ -352,6 +371,9 @@ static void worker(void *, wait_result_t)
             __atomic_fetch_and(&touchPending, ~kFramePending, __ATOMIC_ACQ_REL);
             deferredEmpty = false;
             releasePending = !t733_touch_hid_release(wanted ? kResume : kSleep, request);
+            if (touchStop.stopping()) {
+                break;
+            }
             if (wanted) {
                 result = fts8203_start(&board.chip, t733_touch_firmware, t733_touch_firmware_size);
             } else {
@@ -362,7 +384,7 @@ static void worker(void *, wait_result_t)
             recoveries = 0;
             __atomic_store_n(&powerResult, result, __ATOMIC_RELEASE);
             printf("T733 touch: display awake=%u result=%d\n", awake, result);
-            if (awake) {
+            if (awake && !touchStop.stopping()) {
                 armTouchAfterFirmware();
             }
             __atomic_store_n(&powerCompleted, request, __ATOMIC_RELEASE);
@@ -376,6 +398,9 @@ static void worker(void *, wait_result_t)
         }
         // The dispatcher acknowledged this frame; raw capture remains enabled during SPI.
         result = fts8203_frame(&board.chip, &frame);
+        if (touchStop.stopping()) {
+            break;
+        }
         if (!__atomic_load_n(&displayAwake, __ATOMIC_ACQUIRE)) {
             // A sleep request arrived during SPI. Do not publish a new
             // contact on the way to sleep. The worker will release the
@@ -406,7 +431,8 @@ static void worker(void *, wait_result_t)
             if (releasePending || !frame.active) {
                 releasePending = !t733_touch_hid_release(releasePending ? kPendingRelease : kUntouch, request);
             }
-            if (frame.active && !releasePending && __atomic_load_n(&displayAwake, __ATOMIC_ACQUIRE)) {
+            if (frame.active && !releasePending && !touchStop.stopping() &&
+                __atomic_load_n(&displayAwake, __ATOMIC_ACQUIRE)) {
                 t733_touch_hid_frame(&frame);
             }
             if (frame.down || frame.up || (frame.active && !(frames % 128))) {
@@ -421,11 +447,17 @@ static void worker(void *, wait_result_t)
                 releasePending = !t733_touch_hid_release(kReadError, request);
             }
             if (failures == 1 || !(failures % 640)) {
+                if (touchStop.stopping()) {
+                    break;
+                }
                 reportFrameFailure(result, failures);
                 int state = fts8203_state(&board.chip, result != FTS8203_FRAME_EMPTY);
                 printf("T733 touch: frame state=%d action=%s\n", state,
                     state == 1 ? "reload-confirmed-rom" : "wait-for-frame");
                 if (state == 1) {
+                    if (touchStop.stopping()) {
+                        break;
+                    }
                     if (++recoveries > 3) {
                         printf("T733 touch: confirmed ROM recovery limit reached\n");
                         t733_tlmm_irq_mask(81);
@@ -440,21 +472,34 @@ static void worker(void *, wait_result_t)
                         continue;
                     }
                     failures = 0;
-                    armTouchAfterFirmware();
+                    if (!touchStop.stopping()) {
+                        armTouchAfterFirmware();
+                    }
                     continue;
                 }
             }
         }
-        if (!rearmed) {
+        if (!rearmed && !touchStop.stopping()) {
             t733_tlmm_irq_rearm(81);
         }
     }
+    // Let an in-progress transfer finish with CS released. Never start a
+    // power transition, reload firmware or touch shared clocks at shutdown.
+    __atomic_store_n(&touchReady, 0u, __ATOMIC_RELEASE);
+    const bool masked = t733_tlmm_irq_quiesce(81, touchInterrupt);
+    const uint32_t request = __atomic_load_n(&powerRequest, __ATOMIC_ACQUIRE);
+    const bool released = t733_touch_hid_release(kShutdown, request);
+    printf("T733 touch: shutdown masked=%u released=%u\n", masked, released);
+    thread_terminate(current_thread());
 }
 
 } // namespace
 
 extern "C" int t733_touch_display_power(bool awake)
 {
+    if (touchStop.stopping()) {
+        return -ECANCELED;
+    }
     __atomic_store_n(&displayAwake, awake ? 1u : 0u, __ATOMIC_RELEASE);
     const uint32_t request = __atomic_add_fetch(&powerRequest, 1u, __ATOMIC_ACQ_REL);
     if (!__atomic_load_n(&touchReady, __ATOMIC_ACQUIRE)) {
@@ -462,6 +507,9 @@ extern "C" int t733_touch_display_power(bool awake)
     }
     notifyWorker(kPowerPending);
     for (unsigned i = 0; i < 600; ++i) {
+        if (touchStop.stopping()) {
+            return -ECANCELED;
+        }
         if (__atomic_load_n(&powerCompleted, __ATOMIC_ACQUIRE) == request) {
             return __atomic_load_n(&powerResult, __ATOMIC_ACQUIRE);
         }
