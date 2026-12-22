@@ -8,6 +8,7 @@ native-text-repage.patch
 native-union-root-reference.patch
 native-t733-systemos-shutdown.patch
 native-t733-defer-swap-until-data.patch
+native-t733-wlan-discovery.patch
 native-usb-debug.patch
 native-usb-exec-events.patch
 native-usb-stack-region.patch
