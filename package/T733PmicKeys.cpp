@@ -5,6 +5,8 @@
 #include <IOKit/IOLib.h>
 #include <kern/thread.h>
 
+extern "C" void t733_adc7_observe(void) __attribute__((weak_import));
+
 extern "C" int t733_pmic_bus_start(void)
 {
     static const NativeQcomSpmiConfig config = {
@@ -67,6 +69,10 @@ static void start(void *, wait_result_t)
     };
     result = native_pmic_keys_start(keys, sizeof(keys) / sizeof(keys[0]), t733_pmic_keys_hid_report, nullptr);
     printf("T733 keys: PMK8350 PON and PM7325 GPIO6 start=%d\n", result);
+    if (!result && t733_adc7_observe) {
+        // The optional observer has its own boot argument and never starts SPMI.
+        t733_adc7_observe();
+    }
 }
 } // namespace
 
