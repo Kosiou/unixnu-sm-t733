@@ -340,6 +340,7 @@ static void worker(void *, wait_result_t)
     struct Fts8203Frame frame = {};
     bool awake = true;
     bool releasePending = false;
+    bool deferredEmpty = false;
     for (;;) {
         const uint32_t events = waitForTouchEvent();
         const uint32_t request = __atomic_load_n(&powerRequest, __ATOMIC_ACQUIRE);
@@ -349,6 +350,7 @@ static void worker(void *, wait_result_t)
             // A coalesced IRQ predates this change in firmware state.
             // Leave any newer power notification queued for the worker.
             __atomic_fetch_and(&touchPending, ~kFramePending, __ATOMIC_ACQ_REL);
+            deferredEmpty = false;
             releasePending = !t733_touch_hid_release(wanted ? kResume : kSleep, request);
             if (wanted) {
                 result = fts8203_start(&board.chip, t733_touch_firmware, t733_touch_firmware_size);
@@ -380,6 +382,23 @@ static void worker(void *, wait_result_t)
             // last accepted set when consuming the pending request.
             t733_tlmm_irq_rearm(81);
             continue;
+        }
+        // WPSS30 saw an empty packet with IRQ81 low between two reports
+        // from the same contact. Defer all-up only when rearm actually
+        // delivered another edge. Nothing is polled and the worker cannot
+        // sleep waiting for an edge that might never arrive.
+        bool rearmed = false;
+        if (deferredEmpty) {
+            deferredEmpty = false;
+            printf("T733 touch: queued frame after empty result=%d active=%u\n",
+                result, !result && frame.active != 0);
+        } else if (result == FTS8203_FRAME_EMPTY && !failures && !releasePending &&
+                   t733_tlmm_level(81) == 0) {
+            rearmed = t733_tlmm_irq_rearm(81);
+            if (rearmed && (__atomic_load_n(&touchPending, __ATOMIC_ACQUIRE) & kFramePending)) {
+                deferredEmpty = true;
+                continue;
+            }
         }
         if (!result) {
             failures = 0;
@@ -426,7 +445,9 @@ static void worker(void *, wait_result_t)
                 }
             }
         }
-        t733_tlmm_irq_rearm(81);
+        if (!rearmed) {
+            t733_tlmm_irq_rearm(81);
+        }
     }
 }
 
