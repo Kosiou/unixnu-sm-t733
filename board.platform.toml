@@ -30,7 +30,7 @@ fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustC
 
 # The device's primary and backup GPT place USERDATA on UFS LUN 0 at these LBAs.
 [userdata]
-first_lba = 2320896
+first_lba = 2441472
 last_lba = 31099898
 lba_bytes = 4096
 windows = [
@@ -55,6 +55,7 @@ archives = [
   "component:ArmCpu",
   "build-arm-driver.py NativeUfs",
   "build-libpthread-kernel.py",
+  "build-mockfs-fixture.py",
 ]
 
 [kernel.prelink]
