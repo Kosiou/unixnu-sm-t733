@@ -178,7 +178,7 @@
       "default_branch": "unixnu-sm-t733",
       "branch_base": null,
       "description": "Qualcomm PMIC arbiter SPMI and PDC interrupt driver for UniXNU on Samsung SM-T733",
-      "adaptation_commit": "720fc1e6aeda44846356475882ecd61b2915d353",
+      "adaptation_commit": "fb9c299b67ae1d43c25afaf4d2abf71045bd1e6b",
       "device_changes_pushed": false
     },
     {
@@ -226,7 +226,7 @@
       "default_branch": "unixnu-sm-t733",
       "branch_base": null,
       "description": "Qualcomm SM7325 shared SoC configuration for UniXNU on Samsung Galaxy Tab S7 FE Wi-Fi SM-T733",
-      "adaptation_commit": "367f591b708021af2cc974a0e0128ab59986677c",
+      "adaptation_commit": "5e760b4c949f46a87be93636afef1d33be679735",
       "device_changes_pushed": false
     },
     {
