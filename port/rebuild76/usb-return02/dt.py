@@ -23,3 +23,17 @@ with tempfile.TemporaryDirectory() as tmp:
         assert get(client,'nvmem-cell-names','s').split()[0]=='restart_reason'
         assert get(client,'nvmem-cells').split()[0]==get(reason,'phandle')
 print('PASS all three stock PMK8350 restart_reason mappings')
+
+# Generate board descriptions anew for each clean build.
+target = Path('work/pen-refs')
+target.mkdir(parents=True, exist_ok=True)
+with tempfile.TemporaryDirectory() as tmp:
+    for i in range(count):
+        n, p = struct.unpack_from('>2I', b, base+i*stride)
+        overlay = Path(tmp)/'board.dtbo'
+        overlay.write_bytes(b[p:p+n])
+        output = target/f'board{i}.dtb'
+        if output.is_symlink():
+            raise ValueError('Unexpected symlink for generated board')
+        subprocess.run(['fdtoverlay','-i','uefi/.cache/device-vendor_boot/dtb',
+                        '-o', output, overlay], check=True)
