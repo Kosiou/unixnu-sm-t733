@@ -9,6 +9,7 @@
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include <IOKit/pwr_mgt/IOPMPowerSource.h>
+#include <IOKit/pwr_mgt/IOPM.h>
 #include <kern/clock.h>
 #include <kern/sched_prim.h>
 #include <kern/thread.h>
@@ -18,6 +19,9 @@
 #include <pexpert/pexpert.h>
 
 extern "C" {
+#ifdef T733_ADC7_CELL
+unsigned t733_battery_client(void);
+#endif
 void t733_battery_static_init(void) __asm__("__GLOBAL__sub_I_T733Battery.cpp");
 extern kmod_info_t g_kernel_kmod_info;
 }
@@ -73,6 +77,46 @@ class T733Battery : public IOPMPowerSource {
     uint32_t lastValid;
     bool published;
     uint8_t lastPowerState;
+#ifdef T733_ADC7_CELL
+    mutable uint32_t temperatureReads[4];
+    uint32_t temperatureVisible;
+
+    void observeRead(unsigned offset) const
+    {
+        const unsigned caller = t733_battery_client();
+        if (caller == 1 || caller == 2)
+            __atomic_fetch_add(&temperatureReads[offset + caller - 1], 1u, __ATOMIC_RELAXED);
+    }
+
+    void clearTemperature()
+    {
+        const char *key = kIOPMPSBatteryTemperatureKey;
+        __atomic_store_n(&temperatureVisible, 0u, __ATOMIC_RELEASE);
+        if (properties->getObject(key) || getProperty(key)) {
+            properties->removeObject(key);
+            removeProperty(key);
+            settingsChangedSinceUpdate = true;
+            if (!batteryStop.stopping()) updateStatus();
+        }
+    }
+
+    bool publishTemperature(int32_t centiC)
+    {
+        const char *key = kIOPMPSBatteryTemperatureKey;
+        const auto value = static_cast<uint32_t>(centiC);
+        setNumber(key, value);
+        auto *cached = OSDynamicCast(OSNumber, properties->getObject(key));
+        if (!cached || cached->numberOfBits() != 32 || cached->unsigned32BitValue() != value)
+            return false;
+        updateStatus();
+        OSObject *object = IOPMPowerSource::copyProperty(key);
+        const auto *number = OSDynamicCast(OSNumber, object);
+        const bool ok = number && number->numberOfBits() == 32 && number->unsigned32BitValue() == value;
+        OSSafeReleaseNULL(object);
+        if (ok) __atomic_store_n(&temperatureVisible, 1u, __ATOMIC_RELEASE);
+        return ok;
+    }
+#endif
 
     void setValue(const char *name, OSObject *value)
     {
@@ -99,6 +143,22 @@ class T733Battery : public IOPMPowerSource {
 
 public:
 #ifdef T733_ADC7_CELL
+    using IOPMPowerSource::copyProperty;
+    OSObject *copyProperty(const char *key) const override
+    {
+        auto *value = IOPMPowerSource::copyProperty(key);
+        if (value && key && !strcmp(key, kIOPMPSBatteryTemperatureKey)) observeRead(0);
+        return value;
+    }
+
+    bool serializeProperties(OSSerialize *serializer) const override
+    {
+        const bool visible = __atomic_load_n(&temperatureVisible, __ATOMIC_ACQUIRE);
+        const bool ok = IOPMPowerSource::serializeProperties(serializer);
+        if (ok && visible && __atomic_load_n(&temperatureVisible, __ATOMIC_ACQUIRE)) observeRead(2);
+        return ok;
+    }
+
     // This is a board-specific read-only property, independent of the
     // gauge and of the charging or power-management policy. Never retain
     // a previous value if the next measurement or publication fails.
@@ -107,12 +167,14 @@ public:
         constexpr const char *key = "T733CellTemperatureDeciC";
         if (!source) {
             if (getProperty(key)) removeProperty(key);
+            clearTemperature();
             return;
         }
         T733CellReading cell {};
         if (!t733_adc7_cell(&cell)) return;
         if (batteryStop.stopping()) {
             removeProperty(key);
+            clearTemperature();
             return;
         }
         bool confirmed = false;
@@ -127,6 +189,18 @@ public:
         if (!confirmed) removeProperty(key);
         printf("T733 battery: cell seq=%u gauge=%u valid=%u confirmed=%u\n",
             cell.sequence, sampleCount, unsigned(cell.valid), unsigned(confirmed));
+        // 21H461 powerd's Temperature bands are 2500, 3500 and 4000.
+        // Expose only the pack NTC, with the signed 32-bit CFNumber ABI.
+        const int32_t centiC = confirmed ? cell.deciC * 10 : 0;
+        const bool system = confirmed && !batteryStop.stopping() &&
+            !__atomic_load_n(&batteryInterrupt.pending, __ATOMIC_ACQUIRE) && publishTemperature(centiC);
+        if (!system) clearTemperature();
+        printf("T733 power: seq=%u published=%u centic=%d reads=%u/%u tables=%u/%u\n",
+            cell.sequence, unsigned(system), system ? centiC : 0,
+            __atomic_load_n(&temperatureReads[0], __ATOMIC_RELAXED),
+            __atomic_load_n(&temperatureReads[1], __ATOMIC_RELAXED),
+            __atomic_load_n(&temperatureReads[2], __ATOMIC_RELAXED),
+            __atomic_load_n(&temperatureReads[3], __ATOMIC_RELAXED));
         if (confirmed && !batteryStop.stopping() &&
             !__atomic_load_n(&batteryInterrupt.pending, __ATOMIC_ACQUIRE)) {
             t733_charger_observe(cell.sequence, source);
@@ -143,6 +217,10 @@ public:
         incompleteSamples = missingPowerSamples = lastValid = 0;
         published = false;
         lastPowerState = 0xff;
+#ifdef T733_ADC7_CELL
+        temperatureVisible = 0;
+        for (auto &value : temperatureReads) value = 0;
+#endif
         setName("T733Battery");
         setProperty("Built-In", kOSBooleanTrue);
         setProperty("DeviceName", "SM5714 Battery");
