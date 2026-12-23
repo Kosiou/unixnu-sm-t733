@@ -1,5 +1,7 @@
 # 删除旧工作区后重新构建 SM-T733
 
+> Kosiou 当前工程请先阅读 [工程迁移](ENGINEERING.md) 和 [WPSS 构建与恢复](WPSS.md)。下文保留原作者的版本记录、分支和旧流程。
+
 本教程恢复 `system-gpu-upstream-76b` 的设备、GPU 和系统配置。主机为 Apple Silicon
 Mac，系统输入固定为 iPad7,1 / j120ap / iPadOS 17.7.11 / 21H461，Samsung 输入固定为
 SM-T733 / CHN / T733ZCS9DYE1。76b 的实机构建和部署记录见
@@ -11,7 +13,7 @@ SM-T733 / CHN / T733ZCS9DYE1。76b 的实机构建和部署记录见
 ## 1. 只保留不能重新生成的内容
 
 私有目录与源码仓库分开放置，例如
-`/Users/rigoligo/expm/unixnu-sm-t733-preserved-20261108`。权限为目录 0700、私有文件 0600。
+`$HOME/expm/unixnu-sm-t733-preserved-20261108`。权限为目录 0700、私有文件 0600。
 
 | 私有文件 | 用途 |
 | --- | --- |
@@ -37,7 +39,7 @@ brew install python@3.13 llvm lld cmake ninja dtc mtools bison lz4 openssl
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 export PATH="$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$(brew --prefix bison)/bin:$HOME/.cargo/bin:$PATH"
 export UNIXNU_RECORD_HASHES=0
-export T733_PRIVATE=/Users/rigoligo/expm/unixnu-sm-t733-preserved-20261108
+export T733_PRIVATE=$HOME/expm/unixnu-sm-t733-preserved-20261108
 
 mkdir -p "$HOME/unixnu-t733-rebuild"
 cd "$HOME/unixnu-t733-rebuild"

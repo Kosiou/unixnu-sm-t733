@@ -1,5 +1,7 @@
 # 仓库结构与上游关系
 
+> Kosiou 当前工程请先阅读 [工程迁移](ENGINEERING.md) 和 [WPSS 构建与恢复](WPSS.md)。下文保留原作者的版本记录、分支和旧流程。
+
 当前采用官方 UniXNU `fb5e8ba` 推荐的 format 2。ARM64、SM7325、iPadOS 21H461 与设备配置由公共构建器依次合并；普通数组由后层整体替换。`system-format2-48f` 已完成构建、FAT 部署及对应 USB 启动记录，细节见 [48f 记录](archive/FORMAT2_2026-10-25.md)。
 
 `board.toml` 和 `board.platform.toml` 是两份完整配置，分别选择系统与平台 defconfig。`feeds.toml` 固定公开的 [unixnu-sm7325-common](https://github.com/RigoLigoRLC/unixnu-sm7325-common)；该仓库提供 `soc.toml`、共享组件表、DTSI、config fragment 和五个 SM7325 XNU 补丁。设备 `dts/board.dts` 提供 DRAM 地址跨度，共用转换器结合 board 的 ADT 属性生成载荷。

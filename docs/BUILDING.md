@@ -1,5 +1,7 @@
 # 构建与装配
 
+> Kosiou 当前工程请先阅读 [工程迁移](ENGINEERING.md) 和 [WPSS 构建与恢复](WPSS.md)。下文保留原作者的版本记录、分支和旧流程。
+
 删除旧目录后从零恢复，请按 [完整重建教程](REBUILDING.md) 的顺序操作。
 该教程固定 76b 恢复版本，包含可直接执行的工具安装、输入重取、原密钥复用及部署命令。
 本文保留构建器、补丁选择和输出布局的详细说明。
@@ -32,7 +34,7 @@ cp local.toml.example local.toml
 
 ```toml
 [hardware]
-unique_chip_id = "YOUR_HEXADECIMAL_SEED"
+# unique_chip_id 仅在本地设置为自己的非零十六进制种子
 ```
 
 示例中的字符串须替换为本机非零 64 位十六进制种子。`scripts/build.py` 读取该值并传入官方 `UNIXNU_UNIQUE_CHIP_ID`；已有同名环境变量优先。共用 DTS 转换器从此环境变量和公开 board 的 `chip_id` 生成 ADT 身份。板级 DTS 提供实际 DRAM 地址跨度，`owned_memory_size = "auto"` 继续让 DarwinBoot 按实时 UEFI conventional memory 分配连续窗口。

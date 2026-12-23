@@ -1,74 +1,47 @@
 # UniXNU-SM-T733
 
-Samsung Galaxy Tab S7 FE Wi-Fi (`SM-T733`, `gts7fewifi`, Qualcomm SM7325) 的 UniXNU 设备仓库。
+本仓库是 Kosiou 维护的 Samsung Galaxy Tab S7 FE Wi-Fi 移植工程入口。目标机型仅限 SM-T733（gts7fewifi、SM7325），目标系统为 iPadOS 17.7.11（iPad7,1、21H461）。这是开发中的实验项目。它需要自备系统、原厂固件和本机数据。
 
-**删除旧工作区后重新构建，从 [完整重建教程](docs/REBUILDING.md) 开始。**
-教程包含固定源码、主机环境、私有身份恢复、Apple/Samsung 输入重取、系统构建、MSC 更新和固件打包。
-只需另存不能重新生成的身份、密钥、固定 Data 种子和设备专有原始备份。
+**2026-12-23 的实机基线为默认 76b 和可选 WPSS86。** WPSS87 在原开发树已构建，尚未实机验证。当前工程化分支为 `unixnu-sm-t733-integration`。默认分支暂保留上游快照。请从 [Linux 构建、调试与恢复](docs/WPSS.md) 开始。
 
-GitHub 入口为 [RigoLigoRLC/unixnu-sm-t733](https://github.com/RigoLigoRLC/unixnu-sm-t733)。设备引用 14 个独立驱动和 kit 子模块；来源与固定提交见 [GitHub 仓库清单](docs/GITHUB_REPOSITORIES.md)。SM7325 共用配置在 [unixnu-sm7325-common](https://github.com/RigoLigoRLC/unixnu-sm7325-common)，由 `feeds.toml` 固定提交。
-
-当前采用官方 format 2 的 ARM64、SoC、OS、设备四层配置，76b 的官方 core 基线为 `350ddc2`。公共适配由 `support/UniXNU.rev` 固定，Samsung UEFI 单独由 `support/Mu-Silicium.rev` 固定。本地目录名可以是 `UniXNU-gts7fewifi`，公开仓库名为 `unixnu-sm-t733`。
-
-## 实机状态
-
-2026-11-04，`system-gpu-upstream-76b` 完成九阶段构建和完整 512 MiB FAT 写入、sync。
-首次启动发布了 Metal 加速器并运行 SpringBoard/backboardd，保存的日志记录 1247 次显示完成、
-failed/errors 为 0，DPU 持续翻转。颜色和交互体验尚待用户反馈。
-源码和实机证据见 [76 记录](docs/GPU_UPSTREAM_REBASE_76_2026-11-04.md)。
-
-47a 用户记录约 58 秒到 Apple logo，再约 12 秒到锁屏。既有 46b 内存实测为 4548722688 字节，约 4.236 GiB；48f 本轮没有另做原生内存采集。下表保留已取得的各项运行结果。
-
-| 功能 | 状态 |
-| --- | --- |
-| UEFI、UniXNU 菜单、XNU 启动 | 可用，菜单可滚动 |
-| 八核、GIC、架构定时器 | 八核已运行；三个 Edge 簇、perfcontrol 和 27 路 TSENS 的详细记录见既有 45f |
-| UFS 系统卷与持久 Data | 可启动桌面，96 GiB Data 跨重启保留 |
-| 显示 | Adreno Metal 合成，DPU 直接扫描 IOSurface；保留 CPU 调试回退 |
-| FT8203 触屏、物理按键 | 点击、滑动可用；电源及音量上/下完整 DOWN/UP 已取得 |
-| SM5714 电量计 | 电量、电压、充电状态可读，插拔中断即时更新 |
-| 背光与关机 | 46l 用户已确认正常调光、锁屏熄灯、唤醒和正常关机 |
-| USB 调试与 ECM | 日志、状态和调用栈采样可用；原生 debugserver 采集及 detach 已运行 |
-| MSC | 日常更新写入完整 FAT 并 sync，保留 OS/SystemOS 和 Data |
-| 桌面与设置 | 47a 已进入图形界面，再开设置未复现旧故障，原始原因待记录 |
-| S Pen、无线、音频、系统休眠 | 按后续驱动计划实现 |
-
-详细状态和可勾选的后续工作见 [驱动计划](docs/DRIVERS.md)。当前硬件记录对应 `T733ZCS9DYE1/CHN` 与 FT8203 面板配置。
-
-## 构建
-
-首次在新目录恢复时执行 [完整重建教程](docs/REBUILDING.md)。已有匹配输入和工具后，
-在设备仓库目录执行：
-
-```sh
-export UNIXNU_RECORD_HASHES=0
-export UNIXNU_BASE="$(cd ../core && pwd)"
-bash scripts/build.sh system-local-1
+```bash
+git clone --branch unixnu-sm-t733-integration https://github.com/Kosiou/unixnu-sm-t733.git
+cd unixnu-sm-t733
+T733_INPUTS="$HOME/t733-inputs" scripts/build-wpss.sh
 ```
 
-完整步骤、首次安装与日常更新的区别见 [构建说明](docs/BUILDING.md)。每次使用新 tag，产物位于 `build/releases/TAG/`，包括内核、菜单、含 ADT 的 FAT 和各阶段日志。该命令不写设备。
+此命令只构建单内核候选镜像。它不会刷写设备。请勿用该镜像覆盖已安装的双入口 FAT。
 
-默认 `board.toml` 和 `gts7fewifi_defconfig` 构建完整系统。早期平台诊断采用 `board.platform.toml` 和 `gts7fewifi_platform_defconfig`，使用 `--platform` 选择。菜单每次从源码构建。
+## 硬件进展
 
-默认中间输出位于 `build/work/gts7fewifi/ipados-17.7.11-21H461/gts7fewifi/`；平台配置最后一级为 `gts7fewifi_platform/`。构建包装器读取官方 `status --json` 的 `output`，取得所选配置的实际目录。公开 board 提供十六进制 `chip_id = "733"`，私有 `local.toml` 提供 `hardware.unique_chip_id`，包装器将其传入官方 `UNIXNU_UNIQUE_CHIP_ID`。
+| 功能 | 状态 | 已有证据和限制 |
+| --- | --- | --- |
+| 系统、CPU、内存 | 已实机启动 | 进入桌面，八核运行，调频和温度服务可用。日常稳定性仍需评估 |
+| UFS、Data | 已实测 | 系统卷读取、持久化 Data、FUA 与同步。保留原有种子和身份 |
+| GPU、显示 | 部分完成 | Metal 合成、DPU 扫描和部分 GPU 命令通过。转译兼容性、卡顿与功耗仍需优化 |
+| 触摸、按键 | 已实测 | FT8203、HID 和实体键可操作。持续跟踪休眠唤醒后状态 |
+| 电池与电源 | 部分完成 | 电量、插拔、ADC7 温度采样和有序返回有实机记录。充电控制和深度休眠未全面验证 |
+| USB 与串口 | 部分完成 | CDC 日志、命令、UEFI 菜单和配对返回。常规 USB 外设功能未验收 |
+| Wi-Fi | 部分完成 | WPSS64 两次关联并取得 IPv4。扫描和双向收发有实测。外网访问与长时间重连待验证 |
+| 蓝牙 | 实验性 | SE7 和 HCI 标准命令有实测。系统配对及音频尚未接通 |
+| 手写笔 | 实验性 | W9021 供电、引脚和 HID 已接入。真实笔压、悬停和抬笔未经完整实测 |
+| 传感器 | 实验性 | ADSP、GLINK、SSC 服务发现与元数据读取有实测。尚未取得物理传感器采样 |
+| 音频 | 实验性 | APR 与 AFE 已应答。WPSS86 读取配置失败，WPSS87 新路径待实测。播放和录音未实现 |
 
-## 源码位置
+[逐版驱动证据](docs/DRIVERS.md) · [依赖与分支](docs/GITHUB_REPOSITORIES.md) · [构建及风险](docs/WPSS.md) · [工程变更](docs/ENGINEERING.md)
 
-| 目录 | 内容 |
+## 源码布局
+
+| 位置 | 用途 |
 | --- | --- |
-| `board*.toml`、`components.toml` | 两份完整 format 2 配置、社区组件身份与 archive 顺序 |
-| `dts/`、`feeds.toml` | 板级 DRAM 跨度及固定 SM7325 共用配置 |
-| `drivers/` | 在公共驱动基础上的设备覆盖；保留独立模块边界 |
-| `kits/` | 本机需要的预链接与早期诊断工具覆盖 |
-| `patches/arch/`、`patches/os/`、`patches/t733-xnu/` | 显式有序的公共来源引用、OS 与设备补丁；SoC 补丁由共用仓库提供 |
-| `package/` | T733 板级服务、原始 ABI 接入与固定存储布局 |
-| `scripts/` | 官方构建命令包装、输入准备与 Samsung 封装 |
-| `support/` | 公共 UniXNU 基线、尚未上游的补丁与来源记录 |
-| `tools/` | 主机 USB 日志采集和调用栈符号化 |
-| `.cache/`、`build/` | 私有输入、编译缓存与生成物，Git 忽略 |
-| `porting.toml` | 按子系统记录实现、来源和构建交付事实 |
+| `board*.toml`、`configs/`、`dts/`、`package/` | 机型配置、板级服务、原始 ABI 与固定布局 |
+| `drivers/`、`kits/` | 已有 Git 子模块及历史设备驱动 |
+| `port/rebuild76/` | 机型专用无线、手写笔、电池、音频、传感器和恢复逻辑的维护位置 |
+| `scripts/`、`tools/`、`port/` | 构建入口、USB 采集、部署保护和离线检查 |
+| `patches/`、`support/` | 补丁选择、源版本与上游对照 |
+| `build/`、`.cache/`、`port/work/` | 忽略的构建、输入链接和临时文件 |
 
-模块覆盖、后续独立驱动仓库的划分见 [仓库结构](docs/REPOSITORY_LAYOUT.md)。现行补丁选择和输入失效处理见 [构建说明](docs/BUILDING.md)；迁移前的事实保存在 [构建记录](docs/archive/BUILDING_2026-10-24.md) 与 [上游审计](docs/UPSTREAM_AUDIT.md)。
+传统 76b 工程资料保留在 [重建说明](docs/REBUILDING.md) 和 [原构建说明](docs/BUILDING.md) 中。相应固件和全盘部署步骤不适用于日常候选更新。
 
 ## 输入与许可
 

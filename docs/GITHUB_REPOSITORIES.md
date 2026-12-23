@@ -1,5 +1,7 @@
 # GitHub 仓库与适配分支
 
+> Kosiou 当前工程请先阅读 [工程迁移](ENGINEERING.md) 和 [WPSS 构建与恢复](WPSS.md)。下文保留原作者的版本记录、分支和旧流程。
+
 从新目录恢复 76b，请使用 [重建教程](REBUILDING.md)。2026-11-08 已将本地
 SoftwareAES `5add7a8` 和 AppleKeyStoreState `635b8f9` 发布到
 `RigoLigoRLC/unixnu-softwareaes` 和 `RigoLigoRLC/unixnu-applekeystorestate`；
