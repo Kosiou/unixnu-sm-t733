@@ -1,9 +1,8 @@
 """One supervised WPSS boot. No second write or reboot request, no install/erase."""
-import hashlib, argparse, fcntl, json, os, re, runpy, subprocess as sp, sys, time
+import argparse, fcntl, json, os, re, runpy, subprocess as sp, sys, time
 from pathlib import Path
-from report08 import check
 import ufs_report
-from radio_versions import RADIO, TAGS, TAG, board_options
+from radio_versions import RADIO, TAG, board_options
 ROOT=Path(__file__).resolve().parents[2]
 if not __debug__: raise SystemExit('assertions required')
 def ufs_boundary(receipt,cap,previous,data,*,waiting=False):
@@ -91,9 +90,9 @@ def system_health(data,tag):
     version=int(tag[4:])
     if any(signal in data for signal in (b'panic(cpu',b'T733 PANIC',b'initproc exited',b'persistent store refused',b'Data refused')):
         raise ValueError('Panic or storage refusal')
-    option=('t733-wlan','1') if version in RADIO else ('t733-wpss-probe',str(version))
-    if (b't733-wpss-probe=' if version in RADIO else b't733-wlan=') in data:raise ValueError('Mixed radio options')
-    options=[('t733-build','76b-'+tag),('t733-usb-return','1'),option]
+    if version not in RADIO or tag != f'wpss{version}' or b't733-wpss-probe=' in data:
+        raise ValueError('Unsupported radio session')
+    options=[('t733-build','76b-'+tag),('t733-usb-return','1'),('t733-wlan','1')]
     if version>=46:
         options.extend([('t733-pen','2' if version>=48 else '1'),('t733-blank-boost','1')])
     options.extend(board_options(version))
@@ -110,40 +109,9 @@ def system_health(data,tag):
     return version
 def validate(data,tag):
     version=system_health(data,tag)
-    if version in RADIO:
-        from report30 import check as radio
-        return dict(survey=radio(data,version=version))
-    if version==29:
-        from report29 import check as survey
-        return dict(survey=survey(data))
-    if version==28:
-        from report28 import check as survey
-        return dict(survey=survey(data))
-    if version==27:
-        from report27 import check as survey
-        return dict(survey=survey(data))
-    if version==26:
-        from report26 import check as survey
-        return dict(survey=survey(data))
-    if version==25:
-        from report25 import check as survey
-        return dict(survey=survey(data))
-    if version==24:
-        from report24 import check as survey
-        return dict(survey=survey(data))
-    if version==23:
-        from report23 import check as survey
-        return dict(survey=survey(data))
-    if version==22:
-        from report22 import check as survey
-        return dict(survey=survey(data))
-    if version==21:
-        from report21 import check as survey
-        return dict(survey=survey(data))
-    report=check(data,version)
-    if report['bdf']['events']['init']!=1:
-        raise ValueError('Board transmitted but firmware init not confirmed')
-    return report
+    from report30 import check as radio
+    return dict(survey=radio(data,version=version))
+
 def wait_ping(receipt,cap,previous,tag,timeout=5,*,check_capture=None):
     if not isinstance(receipt,dict) or receipt.get('sent')!='ping' or receipt.get('ok') is not True or receipt.get('response_file')!=str(cap):
         raise ValueError('Wrong sync command or session')
@@ -167,23 +135,10 @@ def wait_ping(receipt,cap,previous,tag,timeout=5,*,check_capture=None):
         time.sleep(.1)
     raise TimeoutError('No passive sync acknowledgement, do not send UFS')
 
-def run(tag, *, diagnose_last=False):
-    if tag not in TAGS:raise ValueError('Unsupported build')
-    version=int(tag[4:])
-    if version>=32 and tag!=TAG:raise ValueError('Older full-driver candidate retired')
-    if tag=='wpss31':raise ValueError('WPSS31 superseded before deployment')
-    if tag=='wpss30':raise ValueError('WPSS30 retired after unconfirmed shutdown')
-    if tag=='wpss28':raise ValueError('WPSS28 retired after TCR2 mismatch')
-    if tag=='wpss27':
-        raise ValueError('WPSS27 retired after unconfirmed CB10 restoration. Offline analysis only.')
+def run(tag):
+    if tag != TAG or int(tag[4:]) not in RADIO:
+        raise ValueError('Only the current candidate may be deployed')
     art=ROOT/'artifacts/twrp-t733-usb-12-2'/tag
-    if diagnose_last:
-        assert tag in ('wpss23','wpss24')
-        if tag=='wpss24':
-            assert hashlib.sha256((ROOT/'t733-menu.py').read_bytes()).hexdigest()==runpy.run_path(str(ROOT/'pairing.py'))['pin']('menu_client')
-            art=ROOT/'artifacts/t733-menu-hold'
-        else:
-            art=ROOT/'artifacts/t733-menu-last'
     completed=ROOT/'rebuild76/maintenance/completed-runs.json'
     if completed.exists() and str(art.relative_to(ROOT)) in json.loads(completed.read_text()):
         raise ValueError('One-shot operation already performed')
@@ -192,8 +147,7 @@ def run(tag, *, diagnose_last=False):
     def recovery():
         serial,port=host['target']()
         def shell(*cmd):return host['adb']('-s',serial,'shell',*cmd)
-        if version>=22:
-            assert host['run'](False,expected_boot=host['MENU_LAST' if diagnose_last or version>=24 else 'MENU_DIAG'])==0
+        assert host['run'](False,expected_boot=host['MENU_LAST'])==0
         assert int(shell('cat','/sys/class/power_supply/battery/capacity'))>=30
         temp=int(shell('cat','/sys/class/power_supply/battery/temp'))
         print('Battery temperature',temp/10,flush=True)
@@ -206,7 +160,7 @@ def run(tag, *, diagnose_last=False):
                 log.write(line);log.flush()
                 sys.stdout.buffer.write(line);sys.stdout.buffer.flush()
             status=proc.wait()
-            if status==4 and name=='boot' and (diagnose_last or version>=24):
+            if status==4 and name=='boot':
                 # Exceptional return. Only ask for the in-memory status. Never
                 # arm a boot target, retry a request or leave the menu.
                 sp.run(['systemctl','--user','stop','t733-console.service'],check=True)
@@ -216,81 +170,43 @@ def run(tag, *, diagnose_last=False):
     port,boot=recovery()
     assert port==host['pairing']['usb_port']()
     assert not any((art/(x+'.log')).exists() for x in ('deploy','boot','observe','return','after-live'))
-    if diagnose_last:
-        assert not (art/'last.log').exists()
-        serial,usb=host['target']()
-        assert usb.name==port
-        # No FAT deployment. Require the previously verified image bytes
-        # still on the paired tablet and the new diagnostic menu, once only.
-        expected=runpy.run_path(str(ROOT/'pairing.py'))['pin']('wpss23')
-        if tag=='wpss24':expected=runpy.run_path(str(ROOT/'pairing.py'))['pin']('wpss24')
-        assert (ROOT/'device/build'/tag/'verified').read_text().strip()==expected
-        assert host['adb']('-s',serial,'shell','readlink -f /dev/block/by-name/userdata')=='/dev/block/sda34'
-        digest=host['adb']('-s',serial,'shell',
-            'dd if=/dev/block/sda34 bs=1048576 skip=8948 count=512 status=none | sha256sum',timeout=75)
-        assert digest.split()[0]==expected
-        stage('before-live',sys.executable,'-B','rebuild76/usb-return02/live.py','--before-write')
-        with (art/'started').open('x') as stamp:stamp.write(tag.upper()+' LAST once\n')
-    else:
-        stage('deploy','bash',art/'run.sh','--deploy-once')
-        assert (tag.upper()+'_VERIFIED').encode() in (art/'deploy.log').read_bytes()
+    stage('deploy','bash',art/'run.sh','--deploy-once')
+    assert (tag.upper()+'_VERIFIED').encode() in (art/'deploy.log').read_bytes()
     assert recovery()==(port,boot)
     before=set(logs.glob('t733-*.raw'))
-    sp.run(['bash','console.sh','start-passive' if version>=22 else 'start'],check=True)
+    sp.run(['bash','console.sh','start-passive'],check=True)
     for _ in range(30):
         if (logs/'control.sock').exists():break
         time.sleep(.1)
     assert (logs/'control.sock').exists()
     stage('boot','./twrp-usb.py','--reboot-system','--boot','test')
-    deadline=time.monotonic()+(340 if version in RADIO else 240)
+    deadline=time.monotonic()+340
     while not (new:=set(logs.glob('t733-*.raw'))-before):
         if time.monotonic()>=deadline:raise TimeoutError('No new USB capture')
         time.sleep(.25)
     cap,=new
-    if version in RADIO:
-        stage('observe',sys.executable,'-u','-B','rebuild76/wifi/report30.py',str(int(deadline-time.monotonic())),cap.name,tag[4:])
-    else:
-        stage('observe',sys.executable,'-B','rebuild76/wifi/observe03.py',str(int(deadline-time.monotonic())),tag,cap.name)
+    stage('observe',sys.executable,'-u','-B','rebuild76/wifi/report30.py',str(int(deadline-time.monotonic())),cap.name,tag[4:])
     if set(logs.glob('t733-*.raw'))-before!={cap}:raise ValueError('Serial session changed')
     previous=cap.read_bytes()
     validate(previous,tag)
-    if version>=22:
-        ping=json.loads(sp.check_output(['bash','console.sh','ping'],timeout=6))
-        previous=wait_ping(ping,cap,previous,tag)
+    ping=json.loads(sp.check_output(['bash','console.sh','ping'],timeout=6))
+    previous=wait_ping(ping,cap,previous,tag)
     receipt,previous,complete=request_ufs(cap,previous,tag)
-    if version in RADIO:
-        if set(logs.glob('t733-*.raw'))-before!={cap}:raise ValueError('Changed session')
-        data=cap.read_bytes()
-        if not data.startswith(complete):raise ValueError('Changed scan capture')
-        report=validate(data,tag)
-        fresh_ufs(ufs_boundary(receipt,cap,previous,data),tag)
-        print('PASS passive scan only',report['survey'],'No association requested. Local selection only.',flush=True)
-        if tag==TAG:
-            import wifi_status
-            print('Read-only network snapshot',wifi_status.query(cap,data,tag,validate),flush=True)
-        return
-    sp.run(['systemctl','--user','stop','t733-console.service'],check=True)
-    if set(logs.glob('t733-*.raw'))-before!={cap}:raise ValueError('Serial session changed')
+    if set(logs.glob('t733-*.raw'))-before!={cap}:raise ValueError('Changed session')
     data=cap.read_bytes()
-    if not data.startswith(complete):raise ValueError("Capture changed after query")
+    if not data.startswith(complete):raise ValueError('Changed scan capture')
     report=validate(data,tag)
     fresh_ufs(ufs_boundary(receipt,cap,previous,data),tag)
-    print('Validated',cap.name,report.get('bdf',report.get('survey')),flush=True)
-    stage('return','./t733-return.py','--usb-port',port,'--build',tag,'--recovery')
-    newport,newboot=recovery()
-    assert port==newport and boot!=newboot
-    stage('after-live',sys.executable,'-B','rebuild76/usb-return02/live.py')
-    assert (art/'after-live.log').read_bytes().rstrip().endswith(b'value 0')
-    print('PASS new recovery instance, cleared restart reason')
+    print('PASS passive scan only',report['survey'],'No association requested. Local selection only.',flush=True)
+    import wifi_status
+    print('Read-only network snapshot',wifi_status.query(cap,data,tag,validate),flush=True)
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
-    choice=parser.add_mutually_exclusive_group(required=True)
-    choice.add_argument('--diagnose-last-once',action='store_true',help='WPSS23 with verified LAST menu, no FAT update')
-    choice.add_argument('--deploy-once',choices=TAGS)
-    choice.add_argument('--diagnose-hold-once',action='store_true',help='WPSS24, host waits for USB hangup, no FAT update')
+    parser.add_argument('--deploy-once',required=True,choices=[TAG])
     args=parser.parse_args()
     os.chdir(ROOT)
     os.umask(0o077)
     with open(__file__,'rb') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        run(args.deploy_once or ('wpss24' if args.diagnose_hold_once else 'wpss23'),diagnose_last=args.diagnose_last_once or args.diagnose_hold_once)
+        run(args.deploy_once)

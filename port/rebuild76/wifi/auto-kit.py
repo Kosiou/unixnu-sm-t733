@@ -80,10 +80,10 @@ assert 'before='+before in body and 'after='+after in body and 'u=/dev/block/sda
 assert 'mark '+tag.upper()+'_OK' in body and 'mark '+old_tag.upper()+'_RESTORED' in body
 files.extend([Path('rebuild76/usb-return02/live.py'),boot,art/'recovery.img',prev,out/'dual.img'])
 files.extend([Path('rebuild76/wifi/report30.py'),Path('rebuild76/wifi/radio_build.py'),Path('t733-return.py')])
-files.extend([Path('t733-menu.py'),Path('rebuild76/wifi/report25.py'),Path('rebuild76/wifi/cycle.py')])
+files.extend([Path('t733-menu.py'),Path('rebuild76/wifi/cycle.py')])
 files += [Path('pairing.py'),private['PRIVATE']/'pairing.json',Path('twrp-usb.py'),Path('console.sh'),Path('device/tools/t733-usb-console.py'),out/'verified']
 files += [Path('rebuild76/wifi')/n for n in ('review_stop.py','return_after_stop.py',
-          'radio_versions.py','dual.py','auto-kit.py','report08.py','wifi_status.py','ufs_report.py')]
+          'radio_versions.py','dual.py','auto-kit.py','wifi_status.py','ufs_report.py')]
 files += [Path('rebuild76/pen')/n for n in ('pen_board.py','PenPins.inc')]
 with (dest/'checks').open('w') as f:
     sp.run(['sha256sum',*files],stdout=f,check=True)

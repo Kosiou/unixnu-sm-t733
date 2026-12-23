@@ -227,13 +227,13 @@ WPSS64 记录到两次本机选网，两次都关联并取得 IPv4。第一次�
 
 ### 2026-12-22 WPSS26
 
-- [x] ~~显示接管后的上下文核对、USB/UFS 预留、无线私有缓冲区与页表准备及释放。~~ 三次读数一致，CB4 和 ASID 5 符合 DPU 配置。接管后首次核验并释放 44 MiB 内存池及 24 个表页。自动回到配对 TWRP，重启原因清零。见 [晚期采样](../port/rebuild76/wifi/UsbWlanLate.h)、[内存验证](../port/rebuild76/wifi/dma_dry.py) 和 [实测记录](WPSS.md)。
+- [x] ~~显示接管后的上下文核对、USB/UFS 预留、无线私有缓冲区与页表准备及释放。~~ 三次读数一致，CB4 和 ASID 5 符合 DPU 配置。接管后首次核验并释放 44 MiB 内存池及 24 个表页。自动回到配对 TWRP，重启原因清零。见 [晚期采样](../port/rebuild76/wifi/UsbWlanLate.h)、[内存验证](https://github.com/Kosiou/unixnu-sm-t733/blob/fd52df133619c1bf373415d742e5ca830af62704/port/rebuild76/wifi/dma_dry.py) 和 [实测记录](WPSS.md)。
 - [ ] CB10 未启用时根寄存器仍非零。需要核实转换格式和可恢复性，尚未把私有池接给无线设备，未验证扫描、关联和联网。
 
 ### 2026-12-22 WPSS27 停测及回退
 
 - [x] ~~异常时停止并恢复已验证的 WPSS26。~~ 已回配对 TWRP，WPSS26 全量读回通过，BOOT、RECOVERY 均未变化。见 [恢复记录](WPSS.md)。
-- [ ] CB10 切换后无法确认格式完整恢复。WPSS27 禁止再次部署。当前 ID0 仅支持一级转换，旧的汇总报告无法唯一确定失败字段。[离线复现](../port/rebuild76/wifi/WlanFormatTest.c) 及 [比较逻辑](../port/rebuild76/wifi/FormatReview.h) 已覆盖三种同码情形。无线芯片尚未接入 DMA，尚未实测扫描、选网和联网。
+- [ ] CB10 切换后无法确认格式完整恢复。WPSS27 禁止再次部署。当前 ID0 仅支持一级转换，旧的汇总报告无法唯一确定失败字段。[离线复现](https://github.com/Kosiou/unixnu-sm-t733/blob/fd52df133619c1bf373415d742e5ca830af62704/port/rebuild76/wifi/WlanFormatTest.c) 及 [比较逻辑](../port/rebuild76/wifi/FormatReview.h) 已覆盖三种同码情形。无线芯片尚未接入 DMA，尚未实测扫描、选网和联网。
 
 ### 2026-12-22 WPSS28 读回差异
 
@@ -242,7 +242,7 @@ WPSS64 记录到两次本机选网，两次都关联并取得 IPv4。第一次�
 
 ### 2026-12-22 WPSS29 映射周期
 
-- [x] ~~独占 CB10 映射建立、停用及有序返回 TWRP。~~ 两个 TBI 位按实机读回严格校验，路由撤销后保留合法的一级停用格式，清空两根。USB、显示和存储通过检查。见 [记录](WPSS.md) 和 [测试实现](../port/rebuild76/wifi/BankCycle.inc)。
+- [x] ~~独占 CB10 映射建立、停用及有序返回 TWRP。~~ 两个 TBI 位按实机读回严格校验，路由撤销后保留合法的一级停用格式，清空两根。USB、显示和存储通过检查。见 [记录](WPSS.md) 和 [测试实现](https://github.com/Kosiou/unixnu-sm-t733/blob/fd52df133619c1bf373415d742e5ca830af62704/port/rebuild76/wifi/BankCycle.inc)。
 - [ ] 无线固件使用实际页表、被动扫描、本机选网和网络连通性仍需实测。
 
 ### 2026-12-22 WPSS30 停测
