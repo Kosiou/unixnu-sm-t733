@@ -136,7 +136,7 @@ def cell_history(data, version, closed):
 def summarize(name):
     session = PASSIVE(name)
     data = session.data
-    tags = re.findall(rb"\bt733-build=76b-wpss(\d{2})(?=[\s\0])", data)
+    tags = re.findall(rb"\bt733-build=wpss(\d{2})(?=[\s\0])", data)
     if data.count(b"t733-build=") != 1 or len(tags) != 1 or b"Darwin Kernel Version " in data[1:]:
         raise ValueError("expected a single tagged WPSS boot")
     version = int(tags[0])

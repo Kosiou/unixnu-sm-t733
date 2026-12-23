@@ -41,7 +41,7 @@ GPU_END = re.compile(rb"NativeAdrenoMetal: end(?=[\r\n\0])")
 
 def compare_retained(data):
     """Compare the collector with the already decoded, same-release BootLog."""
-    tags = re.findall(rb"\bt733-build=76b-(wpss[0-9]{2})(?=[\s\0])", data)
+    tags = re.findall(rb"\bt733-build=(wpss[0-9]{2})(?=[\s\0])", data)
     if len(tags) != 1:
         return None
     tag = tags[0].decode()
@@ -54,7 +54,7 @@ def compare_retained(data):
     folder = report.parent / capture[1]
     meta = json.loads((folder / "header.json").read_bytes())
     count = meta["slots_written"]
-    if (meta["magic"] != "SHLOG001" or meta["version"] != 1 or meta["tag"] != "76b-" + tag or
+    if (meta["magic"] != "SHLOG001" or meta["version"] != 1 or meta["tag"] != tag or
             meta["boot_id"] != int(capture[1][-16:], 16) or meta["write_errors"] or
             meta["gpt_open"] or meta["gpt_last"] or not 0 < count <= 0xffffffff or
             meta["rounds"] != count or meta["state"] != 2 or meta["slot_count"] != 509):
@@ -62,7 +62,7 @@ def compare_retained(data):
     first = max(0, count - meta["slot_count"])
     # decode-boot-log.py appends one LF after every unpadded slot.
     records = (folder / "console.txt").read_bytes()
-    header = re.compile(rb"(?:\A|\n)#slot (\d+) t=(\d+)s tag=76b-" + tags[0] + rb"\n\[console\]\n")
+    header = re.compile(rb"(?:\A|\n)#slot (\d+) t=(\d+)s tag=" + tags[0] + rb"\n\[console\]\n")
     slots = list(header.finditer(records))
     if (not header.match(records) or not records.endswith(b"\n") or
             [int(m[1]) for m in slots] != list(range(first, count))):
@@ -160,7 +160,7 @@ def response_times(data, commands, blocks, closed):
     """Match markers only inside their request window. Never issue a command."""
     expected = {"ping": (PONG,), "status": (STATUS, USB), "network": (ECM,), "ufs": (QUEUE,),
                 "display": (DISPLAY,), "gpio": (TLMM,), "gpu": (GPU_BEGIN, GPU_END)}
-    builds = re.findall(rb"\bt733-build=76b-wpss([0-9]{2})(?=[\s\0])", data)
+    builds = re.findall(rb"\bt733-build=wpss([0-9]{2})(?=[\s\0])", data)
     numbered = int(builds[0]) >= 50 if builds else b"NativeUfs: snapshot=" in data
     if numbered:
         sys.path.insert(0, str(ROOT / "rebuild76/wifi"))
@@ -211,7 +211,7 @@ def response_times(data, commands, blocks, closed):
 
 def serial_reports(data, commands, closed):
     """Accept only complete counter groups in one status command window."""
-    builds = re.findall(rb"\bt733-build=76b-wpss([0-9]{2})(?=[\s\0])", data)
+    builds = re.findall(rb"\bt733-build=wpss([0-9]{2})(?=[\s\0])", data)
     if len(builds) > 1:
         raise ValueError("multiple boots in serial capture")
     # WPSS49 and earlier only have submission counters. A missing CDC
@@ -288,7 +288,7 @@ def ufs_history(name):
     import ufs_report
     from radio_versions import CURRENT
     data, commands, closed, _ = passive_session(name)
-    builds = re.findall(rb"\bt733-build=76b-wpss([0-9]{2})(?=[\s\0])", data)
+    builds = re.findall(rb"\bt733-build=wpss([0-9]{2})(?=[\s\0])", data)
     if (len(builds) != 1 or data.count(b"t733-build=") != 1 or not 30 <= int(builds[0]) <= CURRENT
             or b"Darwin Kernel Version " in data[1:]):
         raise ValueError("expected one WPSS boot")
@@ -310,7 +310,7 @@ def network_history(name):
     data, commands, closed, _ = passive_session(name)
     builds = re.findall(rb"\bt733-build=([^\s\0]+)", data)
     if (len(builds) != 1 or data.count(b"t733-build=") != 1
-            or not re.fullmatch(rb"76b-wpss[0-9]{2}", builds[0])
+            or not re.fullmatch(rb"wpss[0-9]{2}", builds[0])
             or b"Darwin Kernel Version " in data[1:]):
         raise ValueError("expected one tagged WPSS boot")
     version = int(builds[0][-2:])
@@ -429,7 +429,7 @@ def display_history(name):
     responses = response_times(data, commands, blocks, closed)
     frames = []
     transport = []
-    expects_bus = bool(re.search(rb"\bt733-build=76b-wpss[5-9][0-9](?=[\s\0])", data))
+    expects_bus = bool(re.search(rb"\bt733-build=wpss[5-9][0-9](?=[\s\0])", data))
     extra = {}
     if expects_bus or BLANK.search(data) or GATE.search(data):
         extra["blank_control"] = blank_history(data, closed)

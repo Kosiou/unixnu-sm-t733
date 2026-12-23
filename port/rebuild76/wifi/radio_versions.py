@@ -25,7 +25,6 @@ def bridge_name(tag):
 
 
 BRIDGE = bridge_name(TAG)
-PREVIOUS = 'wpss86'
 RADIO = range(30, CURRENT + 1)
 TAGS = tuple(f'wpss{n}' for n in range(20, CURRENT + 1))
 SYSTEM_PATCH = 'native-t733-systemos-shutdown.patch'

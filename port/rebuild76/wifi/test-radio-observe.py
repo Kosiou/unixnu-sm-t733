@@ -9,7 +9,7 @@ def deny(data):
     try:check(data)
     except ValueError:return
     raise AssertionError('unsafe report accepted')
-args=b't733-build=76b-wpss30 t733-usb-return=1 t733-wlan=1\n'
+args=b't733-build=wpss30 t733-usb-return=1 t733-wlan=1\n'
 health=b'disk1s1 mount-complete volume Data\nexec-success pid=27 name=SpringBoard\nT733 DPU surface: ready CB4 test\n'
 def line(s):return b'T733 WLAN '+s+b'\n'
 seq=[line(report30.steps[0]),line(b'link=0 verified=340 notified=1'),line(b'gpu=7 zap=6'),
@@ -72,11 +72,11 @@ for broken in (fresh32.replace(detail,b''),fresh32+line(b'return_ready=1'),
     except ValueError:pass
     else:raise AssertionError('WPSS32 startup fault ignored')
 print('PASS WPSS32 simulated scan and hardware failure remain separate')
-from radio_versions import CURRENT,TAG,PREVIOUS
+from radio_versions import CURRENT,TAG
 active=fresh.replace(b'wpss31',TAG.encode())
 assert CURRENT>=33 and cycle.validate(active,TAG)['survey']['channels']==14
 for extra in (b'T733 PANIC', b'initproc exited', b'panic(cpu', b'T733 RETURN draining wifi',
-              b't733-build=76b-'+PREVIOUS.encode(),line(b'return_ready=1')):
+              b't733-build=wpss40',line(b'return_ready=1')):
     try:cycle.validate(active+extra,TAG)
     except ValueError:pass
     else:raise AssertionError('Candidate ignored a conflicting session, stop or panic')
@@ -89,7 +89,7 @@ import return_after_stop
 assert return_after_stop.serving(active,TAG)['stations']==3
 for damaged in (active+b'T733 WLAN ',active+b'T733 RETURN denied\n',active+args,
                 active+b'T733 PANIC\n',active.replace(b'wire=8',b'wire=9'),
-                active.replace(TAG.encode(),PREVIOUS.encode())):
+                active.replace(TAG.encode(),b'wpss40')):
     try:return_after_stop.serving(damaged,TAG)
     except ValueError:pass
     else:raise AssertionError('Unsafe end of service accepted')

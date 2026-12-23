@@ -170,20 +170,24 @@ def assemble(dest):
     assert conf.read_bytes()==(root/'device/configs/gts7fewifi_defconfig').read_bytes()
     board=local('board.toml')
     initial=board.read_text()
-    entry='  { id = "xnu-wpss-probe", title = "T733 USB Recovery 02", type = "xnu", kernel_args = ["t733-usb-return=1"] },'
-    replacement=entry.replace('USB Recovery 02','WiFi passive').replace('return=1"]','return=1", "t733-wlan=1"]')
-    if CURRENT>=46:
-        replacement=edit(replacement,'"t733-wlan=1"]','"t733-wlan=1", "t733-pen=1", "t733-blank-boost=1"]')
-    if CURRENT>=48:
-        replacement=edit(replacement,'"t733-pen=1"','"t733-pen=2"')
-    if CURRENT>=50:
-        from radio_versions import board_options
-        extras=', '.join(f'"{name}={value}"' for name,value in board_options(CURRENT))
-        replacement=edit(replacement,'"t733-blank-boost=1"]','"t733-blank-boost=1", '+extras+']')
-    result=edit(initial,entry,replacement)
-    parsed=tomllib.loads(result)
-    assert parsed['payload']['extra_entries'].pop(1)['title']=='T733 WiFi passive'
-    assert parsed==tomllib.loads((root/'device/board.toml').read_text())
+    from radio_versions import board_options
+    assert CURRENT >= 87
+    assert initial == (root/'device/board.toml').read_text()
+    extra = ['t733-usb-return=1','t733-wlan=1','t733-pen=2','t733-blank-boost=1']
+    extra.extend(f'{k}={v}' for k,v in board_options(CURRENT))
+    original = tomllib.loads(initial)
+    args = original['payload']['kernel_args']
+    assert not {a.split('=')[0] for a in args} & {a.split('=')[0] for a in extra}
+    result = edit(initial, '\nkernel_args = [\n',
+                  '\nkernel_args = [\n  ' + ', '.join(map(json.dumps, extra)) + ',\n')
+    # The optional diagnostic kernels inherit all default arguments and can
+    # exceed the loader limit. Keep the current kernel and firmware actions.
+    original['payload']['extra_entries'] = [
+        item for item in original['payload']['extra_entries'] if item['type'] != 'xnu']
+    result = ''.join(line for line in result.splitlines(keepends=True)
+                     if not line.lstrip().startswith('{ id = "xnu-'))
+    original['payload']['kernel_args'] = extra + args
+    assert tomllib.loads(result) == original
     libraries=archive_flags(dest.parent)
     result=edit(result,'  "build-boot-log.py --tree .",','  "build-boot-log.py --tree .",\n  "build-t733-port.py",')
     if CURRENT>=50:

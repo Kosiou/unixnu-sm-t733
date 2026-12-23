@@ -1,5 +1,5 @@
 #!/usr/bin/env -S .venv/bin/python3 -B
-"""One signed USB request from the 76b test entry. Default is read-only."""
+"""One signed USB request from the active WPSS entry. Default is read-only."""
 import argparse
 import fcntl
 import hmac

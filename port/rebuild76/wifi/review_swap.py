@@ -15,7 +15,7 @@ def inspect(data):
             raise ValueError('Missing or ambiguous boot markers')
         return match
 
-    build = single(rb't733-build=76b-wpss([0-9]{2})(?=[ \n\0])', b't733-build=')
+    build = single(rb't733-build=wpss([0-9]{2})(?=[ \n\0])', b't733-build=')
     version = int(build[1])
     ready = single(rb'(?m)^VM Swap Subsystem is ON\n', b'VM Swap Subsystem is ')
     mount = single(rb'\bdisk1s1 mount-complete volume Data(?:, requested by: init \(pid 1\)[^\n\0]*)?\n',

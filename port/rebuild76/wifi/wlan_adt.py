@@ -1,4 +1,4 @@
-"""Private, opt-in 76b radio payload only. No boot image writes or hardware access."""
+"""Private, opt-in wpss radio payload only. No boot image writes or hardware access."""
 from pathlib import Path
 import os,stat,struct,sys
 from radio_identity import DEST,ROOT
@@ -50,7 +50,7 @@ def _extend(raw,mac):
     props,start,count,end=entries[BUS]
     if props.get(b'device_type')!=b'arm-io\0' or {k for k in entries if k.startswith(BUS+'/')}!={
             BUS+'/'+v for v in ('intc','ufshc','mdss','adreno')}:
-        raise ValueError('Unexpected 76b platform')
+        raise ValueError('Unexpected wpss platform')
     extra=node('wlan',[('compatible',COMPAT),('local-mac-address',mac)])
     changed=raw[:start+4]+struct.pack('<I',count+1)+raw[start+8:end]+extra+raw[end:]
     result=parse(changed)

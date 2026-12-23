@@ -21,7 +21,7 @@ def summarize(name):
     blocks = []
     session = runpy.run_path(str(ROOT / 't733-usb-status.py'))['passive_session'](name, blocks=blocks)
     data = session.data
-    version = re.findall(rb'\bt733-build=76b-wpss(\d{2})(?=[\s\x00])', data)
+    version = re.findall(rb'\bt733-build=wpss(\d{2})(?=[\s\x00])', data)
     if len(version) != 1 or data.count(b't733-build=') != 1:
         raise ValueError('Expected one identified build')
     active, exit_kinds, retired = {}, {}, set()

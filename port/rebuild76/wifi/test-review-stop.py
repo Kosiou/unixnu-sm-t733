@@ -7,7 +7,7 @@ def record(*lines):
     return b''.join(report30.prefix+s+b'\n' for s in lines)
 
 
-boot = (b't733-build=76b-wpss31 t733-usb-return=1 t733-wlan=1\n'
+boot = (b't733-build=wpss31 t733-usb-return=1 t733-wlan=1\n'
         b'disk1s1 mount-complete volume Data\nexec-success pid=27 name=SpringBoard\n'
         b'T733 DPU surface: ready CB4 test\n')
 boot += record(report30.steps[0], b'link=0 verified=340 notified=1', b'gpu=7 zap=6',
@@ -102,12 +102,12 @@ with TemporaryDirectory() as tmp:
         except ValueError:assert bad
         else:assert not bad
 print('PASS WPSS32 separate return requires full stop, fresh sync and fresh storage evidence')
-from radio_versions import TAG,PREVIOUS
+from radio_versions import TAG
 active=kernel32.replace(b'wpss32',TAG.encode())
 assert check(active,TAG)['return_ready']
 for data in (active+b'T733 PANIC',active+b'initproc exited',active+b'panic(cpu',
              active.replace(b'pas=1',b'pas=0'),active.replace(b'return_ready=1',b'return_ready=0'),
-             active.replace(TAG.encode(),PREVIOUS.encode()),active+record(b'PAS begin=6')):
+             active.replace(TAG.encode(),b'wpss40'),active+record(b'PAS begin=6')):
     try:check(data,TAG)
     except ValueError:pass
     else:raise AssertionError('Panic, wrong release or incomplete hardware release')

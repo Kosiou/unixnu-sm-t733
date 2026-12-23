@@ -273,7 +273,7 @@ def requests(data, detail, power, rows):
             b"T733 BT: stage=2 " in data[:m.start()]):
         raise ValueError("Unverified Bluetooth VRM request order")
     rc = int(m[1])
-    build = int(re.search(rb'\bt733-build=76b-wpss(\d+)\b', data)[1])
+    build = int(re.search(rb'\bt733-build=wpss(\d+)\b', data)[1])
     guarded = build >= 60
     if bool(rc) != bool(m[2]) or (rc and guarded != (m["ref"] is not None)):
         raise ValueError("Invalid VRM request result")
@@ -704,7 +704,7 @@ def inspect(data, *, draining=False):
     """The authenticated return capture is separate and has no boot arguments."""
     matches = list(ROW.finditer(data))
     clocks = list(CLOCK.finditer(data))
-    current = re.findall(rb'\bt733-build=76b-wpss(\d+)\b', data)
+    current = re.findall(rb'\bt733-build=wpss(\d+)\b', data)
     expected = bool(current and int(current[0]) >= 53)
     if (len(clocks) != data.count(b'T733 SE7: ') or (expected or clocks) and len(matches) != len(clocks)
             or (not draining and clocks and not expected)):

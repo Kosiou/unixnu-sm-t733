@@ -92,7 +92,7 @@ def system_health(data,tag):
         raise ValueError('Panic or storage refusal')
     if version not in RADIO or tag != f'wpss{version}' or b't733-wpss-probe=' in data:
         raise ValueError('Unsupported radio session')
-    options=[('t733-build','76b-'+tag),('t733-usb-return','1'),('t733-wlan','1')]
+    options=[('t733-build',tag),('t733-usb-return','1'),('t733-wlan','1')]
     if version>=46:
         options.extend([('t733-pen','2' if version>=48 else '1'),('t733-blank-boost','1')])
     options.extend(board_options(version))
@@ -139,6 +139,11 @@ def run(tag):
     if tag != TAG or int(tag[4:]) not in RADIO:
         raise ValueError('Only the current candidate may be deployed')
     art=ROOT/'artifacts/twrp-t733-usb-12-2'/tag
+    marker=art/'source.commit'
+    if (marker.is_symlink() or not marker.is_file()
+            or marker.read_text()!=sp.check_output(['git','-C',ROOT,'rev-parse','HEAD'],text=True)
+            or sp.check_output(['git','-C',ROOT,'status','--porcelain','--ignore-submodules=none'])):
+        raise ValueError('Deployment kit does not match the current clean source')
     completed=ROOT/'rebuild76/maintenance/completed-runs.json'
     if completed.exists() and str(art.relative_to(ROOT)) in json.loads(completed.read_text()):
         raise ValueError('One-shot operation already performed')
@@ -179,7 +184,7 @@ def run(tag):
         if (logs/'control.sock').exists():break
         time.sleep(.1)
     assert (logs/'control.sock').exists()
-    stage('boot','./twrp-usb.py','--reboot-system','--boot','test')
+    stage('boot','./twrp-usb.py','--reboot-system','--boot','stock')
     deadline=time.monotonic()+340
     while not (new:=set(logs.glob('t733-*.raw'))-before):
         if time.monotonic()>=deadline:raise TimeoutError('No new USB capture')

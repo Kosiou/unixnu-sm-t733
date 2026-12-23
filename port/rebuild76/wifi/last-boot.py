@@ -1,12 +1,12 @@
 """Read only the reserved SHLOG001 area of the paired T733 from TWRP."""
 from pathlib import Path
 import json,os,re,runpy,subprocess as sp,sys,tempfile
-from radio_versions import TAGS
+from radio_versions import TAG, TAGS
 from boot_window import validate_header,audit_slots
 if not __debug__:raise SystemExit('assertions required')
 if sys.argv[1:] and (len(sys.argv)!=2 or sys.argv[1] not in TAGS[1:]):
     raise SystemExit('Expected a supported wpssNN release')
-expected=sys.argv[1] if len(sys.argv)>1 else 'wpss21'
+expected=sys.argv[1] if len(sys.argv)>1 else TAG
 os.umask(0o077)
 root=Path(__file__).resolve().parents[2]
 os.chdir(root)
@@ -44,6 +44,6 @@ meta=json.loads((dest/'header.json').read_text())
 assert meta['boot_id']==boot_id and meta['first_lba']==31091707
 print('Private capture',dest.name)
 print({k:meta[k] for k in ('tag','uptime_s','state','slots_written','write_errors','gpt_open','gpt_last')})
-if tag!='76b-'+expected:
+if tag!=expected:
     raise SystemExit('Header does not identify '+expected.upper()+'. No crash can be attributed to this attempt.')
 print(expected.upper(),'slot check',audit_slots(window,boot_id,tag))

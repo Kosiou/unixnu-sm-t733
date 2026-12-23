@@ -215,4 +215,4 @@ print('Verified kernel:', len(current['components']), 'prelink components,', len
 PYKERNEL
 if ((kernel_only)); then exit 0; fi
 run_stage menu build package
-run_stage payload build payload --kernel-arg "t733-build=76b-$tag" --trust-cache "$PWD/rebuild76/trust.bundle" --gpu-addon "$PWD/rebuild76/system.addon" --data-ramdisk "$PWD/device/.cache/inputs/data.dbr"
+run_stage payload build payload --kernel-arg "t733-build=$tag" --trust-cache "$PWD/rebuild76/trust.bundle" --gpu-addon "$PWD/rebuild76/system.addon" --data-ramdisk "$PWD/device/.cache/inputs/data.dbr"

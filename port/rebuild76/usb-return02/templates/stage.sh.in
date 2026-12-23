@@ -10,8 +10,8 @@ test "$(adb shell cat /sys/class/block/sda34/start)" = 19531776
 test "$(adb shell ls -A /sys/class/block/sda34/holders)" = dm-4
 test "$(adb shell cat /sys/class/block/dm-4/dm/name)" = userdata
 adb shell 'df -k /tmp' | awk 'END {exit !($1=="tmpfs" && $4>1300000)}'
-adb shell 'test ! -e /tmp/usbreturn02state && test ! -e /tmp/prevreturn01'
-fat=device/build/usbreturn02/dual.img
+adb shell 'test ! -e /tmp/usbreturn02state'
+fat=device/build/usbreturn02/mainline.img
 fsck.fat -n "$fat"
 test "$(sha256sum "$fat" | cut -d ' ' -f1)" = "@CANDIDATE@"
 test "$(adb shell cat /sys/class/power_supply/battery/capacity)" -ge 30

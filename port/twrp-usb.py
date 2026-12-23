@@ -23,7 +23,7 @@ MENU_LAST = pin("menu_last")
 MENU_DIAG = pin("menu_diag")
 # The kernel assigns extended block minors during discovery. Derive the
 # decimal mountinfo keys from the actual block nodes on this boot. The
-# one-shot installer embeds this same check before each write or rollback.
+# one-shot installer embeds this same check before the single write.
 UNMOUNTED = r"""
 block_key() {
     node="$1"
@@ -211,7 +211,7 @@ def run(reboot, selection=None, original_boot=False, expected_boot=None):
         raise RuntimeError("未检测到预期的菜单串口，未发送选项")
     # A TEST selection immediately after first enumeration once returned to
     # UEFI. Give the menu a quiet interval, abort on any observed reconnect.
-    if selection == "test":
+    if selection in ("stock", "test"):
         number = (port / "devnum").read_text().strip()
         if not number.isdecimal():
             raise RuntimeError("无法识别 UEFI 设备编号")

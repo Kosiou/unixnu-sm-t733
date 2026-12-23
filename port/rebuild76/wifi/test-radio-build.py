@@ -1,6 +1,6 @@
 """Exercise the real isolated board transformation and paired ADT without USB."""
 from radio_build import *
-import tempfile,os,sys
+import tempfile,os,sys,tomllib
 from wlan_adt import paired_tree
 from reserve_context import assembled_usb,storage
 if not __debug__:raise SystemExit('Assertions required')
@@ -17,9 +17,10 @@ with tempfile.TemporaryDirectory(dir=root/'device/build') as tmp:
     assemble(dest)
     assert u.read_text()==usb and v.read_text()==ufs
     for h in usb_headers:assert (u.parent/h).read_bytes()==(here/h).read_bytes()
-    assert (out/'libWifiBoard.a').is_file() and (out/'libWifiCore.a').is_file()
-    assert 't733-wpss-probe=' not in (dest/'board.toml').read_text()
-    raw=sp.check_output(['mtype','-i',root/'device/build/releases/system-t733-76b-linux-02/payload.img',
-                         '::/EFI/UniXNU/Payloads/kernel.macho.adt'])
+    from radio_versions import TAG
+    payload=tomllib.loads((dest/'board.toml').read_text())['payload']
+    assert 't733-wlan=1' in payload['kernel_args'] and 't733-usb-return=1' in payload['kernel_args']
+    work, = (root/'device/build'/TAG/'gts7fewifi').glob('*/gts7fewifi')
+    raw=sp.check_output(['mtype','-i',work/'payload/payload.img','::/EFI/UniXNU/Payloads/kernel.macho.adt'])
     assert len(paired_tree(raw))>len(raw)
-    print('PASS private board, radio archives and paired WLAN tree with original payload')
+    print('PASS private board and paired WLAN tree with current payload')

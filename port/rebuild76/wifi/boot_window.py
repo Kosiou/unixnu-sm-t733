@@ -46,9 +46,9 @@ def audit_slots(window,expected_id,expected_tag):
             'completed':b'T733 WPSS21 done=1' in combined,
             'data_mounted':b'disk1s1 mount-complete volume Data' in combined,
             'desktop_started':bool(re.search(rb'exec-success pid=[0-9]+ name=SpringBoard\b',combined))}
-    if tag in {'76b-'+t for t in TAGS[2:]}:
+    if tag in TAGS[2:]:
         for name in ('codec','sampled','completed'):del result[name]
-        marker=b'T733 WLAN ' if int(tag[-2:]) in RADIO else b'T733 '+tag[4:].upper().encode()+b' '
+        marker=b'T733 WLAN ' if int(tag[-2:]) in RADIO else b'T733 '+tag.upper().encode()+b' '
         result['reported']=marker in combined
         result['usb_seen']=b'NativeUsbDebug: SID=' in combined
         if same:result['panic_mentions_survey']=marker in panic

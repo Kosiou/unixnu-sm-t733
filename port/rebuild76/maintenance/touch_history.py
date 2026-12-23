@@ -23,7 +23,7 @@ RULES = {
 def summarize(name):
     session = PASSIVE(name)
     data = session.data
-    tags = re.findall(rb"\bt733-build=76b-wpss(\d{2})(?=[\s\0])", data)
+    tags = re.findall(rb"\bt733-build=wpss(\d{2})(?=[\s\0])", data)
     if len(tags) != 1 or data.count(b"t733-build=") != 1:
         raise ValueError("Expected a single WPSS build in this session")
     lines = re.findall(rb"(?m)^T733 touch: ([^\r\n\0]{1,226})(?=[\r\n\0])", data)

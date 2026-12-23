@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Explicit run only. Update the existing USBRETURN01 FAT area once. Never reboot.
+# Explicit run only. Update only the paired FAT once. Never reboot.
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,6 +13,8 @@ preflight() {
  python3 -B -c 'import runpy,sys; sys.exit(runpy.run_path("twrp-usb.py")["run"](False))'
  python3 -B rebuild76/usb-return02/live.py --before-write
 }
+test "$(cat "$here/source.commit")" = "$(git rev-parse HEAD)"
+test -z "$(git status --porcelain --ignore-submodules=none)"
 sha256sum --check "$here/checks"
 bash -n "$here/stage.sh"
 bash -n "$here/readback.sh"
@@ -31,7 +33,7 @@ adb shell 'test -w /dev/block/sda34 && test "$(cat /sys/class/block/sda34/ro)" =
 preflight
 if [[ $1 == --check-device ]]; then exit; fi
 test ! -e "$here/started"
-adb shell 'for f in /tmp/xr02 /tmp/usbreturn02fat /tmp/usbreturn02state /tmp/prevreturn01; do test ! -e "$f" && test ! -L "$f" || exit 1; done'
+adb shell 'for f in /tmp/xr02 /tmp/usbreturn02fat /tmp/usbreturn02state; do test ! -e "$f" && test ! -L "$f" || exit 1; done'
 bash "$here/stage.sh"
 preflight
 test "$(adb shell sha256sum /tmp/xr02 | cut -d ' ' -f1)" = "$(sha256sum "$here/xr02" | cut -d ' ' -f1)"

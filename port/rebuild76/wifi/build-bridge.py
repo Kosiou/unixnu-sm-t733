@@ -1,4 +1,4 @@
-"""Compile only the portable Scion QMI and kernel services for 76b. No hardware access."""
+"""Compile only the portable Scion QMI and kernel services for wpss. No hardware access."""
 import json, os, runpy, subprocess as sp, sys, tarfile
 from pathlib import Path
 from radio_versions import TAG, bridge_name
@@ -67,7 +67,7 @@ sp.run(['sha256sum','--check','SHA256SUMS'],cwd=here/'ath11k-host',check=True)
 nm=cfg['symbols']
 driver=here/'ath11k-host/ath11k.o'
 cfg['checked'](here/'ath11k-t733.patch',(driver.parent/'source.patch.sha256').read_text().strip())
-missing=set((driver.parent/'missing-76b.txt').read_text().splitlines())
+missing=set((driver.parent/'missing-wpss.txt').read_text().splitlines())
 provided=set().union(*(nm(o,'-gU') for o in objs))
 assert len(missing)==44 and missing<=nm(driver,'-u') and missing<=provided
 assert not provided & nm(driver,'-gU')

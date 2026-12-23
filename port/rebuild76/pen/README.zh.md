@@ -19,7 +19,7 @@
 
 `gpio` 或 `status` 由已有采集服务请求。`state` 为 0 未启动、1 初始化、2 运行、3 暂停、4 已停止、5 失败、6 等待无线工作线程。`reports` 统计 HID 接收的报告，包含 `releases`。`frames` 统计总线读取的事件包，包含通知和主动丢弃。实际笔迹还需要系统应用确认。
 
-[build_pen.py](build_pen.py) 使用现有 21H461 的 XNU 编译记录构建独立 ARM64 库。HID 类构造延至原始 HID 家族加载后。I²C 实现仅由显示供电库提供一份。整包由 `rebuild76/wifi/candidate-radio.sh` 和 `dual.py` 统一构建，私有源码、组件固定版本和构建命令保存在对应 `device/build/wpssNN/source`。不在构建阶段写设备。
+[build_pen.py](build_pen.py) 使用现有 21H461 的 XNU 编译记录构建独立 ARM64 库。HID 类构造延至原始 HID 家族加载后。I²C 实现仅由显示供电库提供一份。主线使用 [统一入口](../../../scripts/build-wpss.sh)，提交版本见构建目录中的 `logs/inputs.json`。不在构建阶段写设备。
 
 ## WPSS47 供电交接检查
 

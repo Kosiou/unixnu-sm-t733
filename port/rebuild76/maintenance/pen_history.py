@@ -247,7 +247,7 @@ def history(name):
     blocks = []
     session = runpy.run_path(str(ROOT / "t733-usb-status.py"))["passive_session"](name, blocks=blocks)
     data = session.data
-    tags = re.findall(rb"\bt733-build=76b-wpss(\d{2})(?=[\s\0])", data)
+    tags = re.findall(rb"\bt733-build=wpss(\d{2})(?=[\s\0])", data)
     if (data.count(b"t733-build=") != 1 or len(tags) != 1 or int(tags[0]) < 48
             or data.count(b"t733-pen=") != 1 or not re.search(rb"\bt733-pen=2(?=[\s\0])", data)):
         raise ValueError("Expected one powered-pen candidate starting at WPSS48")
@@ -290,7 +290,7 @@ def returned(tag):
         raise ValueError("Missing local return capture")
     # The one-shot deployment identifies the build. A second boot with
     # the same tag would make the association ambiguous, even if older.
-    arg = re.compile(rb"\bt733-build=76b-" + tag.encode() + rb"(?=[\s\0])")
+    arg = re.compile(rb"\bt733-build=" + tag.encode() + rb"(?=[\s\0])")
     candidates = [p for p in (ROOT / "logs/t733-console").glob("t733-*.raw")
                   if not p.is_symlink() and p.is_file() and arg.search(p.read_bytes())]
     if len(candidates) != 1:

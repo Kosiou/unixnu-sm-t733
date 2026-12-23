@@ -46,6 +46,3 @@ replace(controller,'  int completed = native_ufs_shutdown ();','''  int complete
   }''')
 shutil.copyfile('device/configs/gts7fewifi_defconfig',dest/'configs/gts7fewifi_defconfig')
 shutil.copyfile('device/board.toml',dest/'board.toml')
-needle='  { id = "xnu-dpu-off"'
-entry='  { id = "xnu-wpss-probe", title = "T733 USB Recovery 02", type = "xnu", kernel_args = ["t733-usb-return=1"] },\n'
-replace(dest/'board.toml',needle,entry+needle)
