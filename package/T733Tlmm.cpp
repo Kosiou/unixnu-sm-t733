@@ -26,6 +26,9 @@ struct TlmmPin {
     void *context;
     T733TlmmTrigger trigger;
     bool quiesced;
+#if __has_include("T733BtPins.inc")
+    bool btReserved;
+#endif
     uint32_t deliveries;
     uint32_t deferredEdges;
     uint32_t unowned;
@@ -275,6 +278,14 @@ extern "C" int t733_tlmm_irq_register(unsigned pin, T733TlmmTrigger trigger,
         IOSimpleLockUnlockEnableInterrupt(lock, state);
         return -16;
     }
+#if __has_include("T733BtPins.inc")
+    // The radio owner can sleep while sequencing supply requests. Keep
+    // a late interrupt consumer from remuxing any of its reserved pins.
+    if (pins[pin].btReserved) {
+        IOSimpleLockUnlockEnableInterrupt(lock, state);
+        return -16;
+    }
+#endif
     if (pins[pin].handler) {
         IOSimpleLockUnlockEnableInterrupt(lock, state);
         return -16;
