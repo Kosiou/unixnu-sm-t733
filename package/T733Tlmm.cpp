@@ -453,3 +453,7 @@ extern "C" void t733_tlmm_dump_stats(void)
 #if __has_include("T733BtPins.inc")
 #include "T733BtPins.inc"
 #endif
+
+#if __has_include("T733AmpPins.inc")
+#include "T733AmpPins.inc"
+#endif

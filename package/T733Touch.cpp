@@ -539,3 +539,7 @@ extern "C" void t733_touch_start(void)
 #if __has_include("T733BtVotes.inc")
 #include "T733BtVotes.inc"
 #endif
+
+#if __has_include("T733AmpClock.inc")
+#include "T733AmpClock.inc"
+#endif
