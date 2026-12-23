@@ -1,9 +1,22 @@
 diff --git a/.gitmodules b/.gitmodules
-index 4ae1ae6..3c9308a 100644
+index 4ae1ae6c9f7425cf944ff61284907a76f0395ab4..31c0bcb06247a3aabc2732436213ef7fc9150c8e 100644
 --- a/.gitmodules
 +++ b/.gitmodules
-@@ -24,7 +24,7 @@
- 	url = https://github.com/UniXNU/AppleKeyStoreState.git
+@@ -12,7 +12,7 @@
+ 	url = https://github.com/UniXNU/DarwinBoot.git
+ [submodule "drivers/SoftwareAES"]
+ 	path = drivers/SoftwareAES
+-	url = https://github.com/UniXNU/SoftwareAES.git
++	url = https://github.com/RigoLigoRLC/unixnu-softwareaes.git
+ [submodule "drivers/Adreno740"]
+ 	path = drivers/Adreno740
+ 	url = https://github.com/UniXNU/Adreno740.git
+@@ -21,10 +21,10 @@
+ 	url = https://github.com/UniXNU/QcomGeniSpi.git
+ [submodule "drivers/AppleKeyStoreState"]
+ 	path = drivers/AppleKeyStoreState
+-	url = https://github.com/UniXNU/AppleKeyStoreState.git
++	url = https://github.com/RigoLigoRLC/unixnu-applekeystorestate.git
  [submodule "drivers/AdrenoMetal"]
  	path = drivers/AdrenoMetal
 -	url = https://github.com/UniXNU/AdrenoMetal.git
@@ -21,7 +34,7 @@ index 4ae1ae6..3c9308a 100644
  	path = kits/XnuPrelink
  	url = https://github.com/UniXNU/XnuPrelink.git
 diff --git a/components.toml b/components.toml
-index 50bd076..3e10c44 100644
+index 50bd076097d7b86ada7d9cfe08c9cf580a511162..3e10c4415fbad733ea296f1874a79dbdbc19a26c 100644
 --- a/components.toml
 +++ b/components.toml
 @@ -100,19 +100,19 @@ legacy_outputs = { "build/native-adreno/libNativeAdreno.a" = "build/adreno740/li
@@ -79,7 +92,7 @@ index 50bd076..3e10c44 100644
  os_abi = []
 diff --git a/docs/TURNIP_DARWIN_CAPTURE.md b/docs/TURNIP_DARWIN_CAPTURE.md
 new file mode 100644
-index 0000000..4e0718c
+index 0000000000000000000000000000000000000000..4e0718c5404bfa2e7a4b81ea623cae94c5503344
 --- /dev/null
 +++ b/docs/TURNIP_DARWIN_CAPTURE.md
 @@ -0,0 +1,51 @@
@@ -135,7 +148,7 @@ index 0000000..4e0718c
 +intervals represent completed render-backend timestamps; subtraction between
 +neighboring stages alone does not identify a pure wait interval.
 diff --git a/docs/drivers/adreno-metal.md b/docs/drivers/adreno-metal.md
-index 733140f..2413f8b 100644
+index 733140f8775ba2d36891becb724f884d0b97e4cf..2413f8ba23099d157a2db7aca3851f807404ea4d 100644
 --- a/docs/drivers/adreno-metal.md
 +++ b/docs/drivers/adreno-metal.md
 @@ -31,6 +31,50 @@ Logical Metal queues share one Vulkan queue and kernel queue per process. The fr
@@ -190,7 +203,7 @@ index 733140f..2413f8b 100644
  python3 scripts/build-turnip-darwin.py --target ios27
  python3 scripts/build-adreno-metal-plugin.py --target ios27
 diff --git a/docs/drivers/arm-smmu4k.md b/docs/drivers/arm-smmu4k.md
-index 45bf04f..0a25601 100644
+index 45bf04fe47cdfc83471cd7266c6bd434ce25033f..0a25601917bc532bb27a407898e1d682ad209df1 100644
 --- a/docs/drivers/arm-smmu4k.md
 +++ b/docs/drivers/arm-smmu4k.md
 @@ -12,6 +12,11 @@ ARM SMMUv2 native 4 KiB table kit. Builds and programs stage-1/stage-2 context t
@@ -206,7 +219,7 @@ index 45bf04f..0a25601 100644
  
  ## Build
 diff --git a/docs/zh/drivers/adreno-metal.md b/docs/zh/drivers/adreno-metal.md
-index beba429..3e5ca2e 100644
+index beba4295ad42c33bf7d9fc5868ff8d28e1367bf3..3e5ca2eb5d8f628214e0b2ff9ac1590c632723c1 100644
 --- a/docs/zh/drivers/adreno-metal.md
 +++ b/docs/zh/drivers/adreno-metal.md
 @@ -31,6 +31,42 @@ AdrenoMetal 通过 `MTLAddDevice` 发布 Metal 设备。metal2vulkan 将 AIR 翻
@@ -253,7 +266,7 @@ index beba429..3e5ca2e 100644
  python3 scripts/build-turnip-darwin.py --target ios27
  python3 scripts/build-adreno-metal-plugin.py --target ios27
 diff --git a/docs/zh/drivers/arm-smmu4k.md b/docs/zh/drivers/arm-smmu4k.md
-index a4a1875..e9ba19d 100644
+index a4a1875836637bf2cb14fd10c938903f8c445964..e9ba19d7fb46a94395f5037571a3fa47386c90f3 100644
 --- a/docs/zh/drivers/arm-smmu4k.md
 +++ b/docs/zh/drivers/arm-smmu4k.md
 @@ -12,6 +12,10 @@ ARM SMMUv2 原生 4 KiB 表 kit。构建并编程 stage-1/stage-2 context 表。
@@ -268,38 +281,110 @@ index a4a1875..e9ba19d 100644
  
  ## 构建
 diff --git a/drivers/AdrenoMetal b/drivers/AdrenoMetal
-index 243d63c..6b46ed4 160000
+index 243d63cf43305a85c8119b66b49cb7df4b30b019..6b46ed460a1fdb0e1248cf656b4efa6e7a576300 160000
 --- a/drivers/AdrenoMetal
 +++ b/drivers/AdrenoMetal
 @@ -1 +1 @@
 -Subproject commit 243d63cf43305a85c8119b66b49cb7df4b30b019
 +Subproject commit 6b46ed460a1fdb0e1248cf656b4efa6e7a576300
 diff --git a/drivers/AppleKeyStoreState b/drivers/AppleKeyStoreState
-index 42ff83e..635b8f9 160000
+index 42ff83e08b2265fe741d4adaf084bebe003452ba..635b8f9eee4cbc45589a4ac4578c4a386bc0d9cc 160000
 --- a/drivers/AppleKeyStoreState
 +++ b/drivers/AppleKeyStoreState
 @@ -1 +1 @@
 -Subproject commit 42ff83e08b2265fe741d4adaf084bebe003452ba
 +Subproject commit 635b8f9eee4cbc45589a4ac4578c4a386bc0d9cc
 diff --git a/drivers/SoftwareAES b/drivers/SoftwareAES
-index 4a45326..5add7a8 160000
+index 4a45326da5c2cd6fe6813d79ee43db20805628af..5add7a8708114d0b841b5c63d0a44e6eea9bdfed 160000
 --- a/drivers/SoftwareAES
 +++ b/drivers/SoftwareAES
 @@ -1 +1 @@
 -Subproject commit 4a45326da5c2cd6fe6813d79ee43db20805628af
 +Subproject commit 5add7a8708114d0b841b5c63d0a44e6eea9bdfed
 diff --git a/kits/ArmSmmu4K b/kits/ArmSmmu4K
-index 83969cd..b49b0ea 160000
+index 83969cd874503e65997ff7639f7dcf3d0a92cd17..b49b0ea8cebc0ce416ae225e124da95bb88dcb87 160000
 --- a/kits/ArmSmmu4K
 +++ b/kits/ArmSmmu4K
 @@ -1 +1 @@
 -Subproject commit 83969cd874503e65997ff7639f7dcf3d0a92cd17
 +Subproject commit b49b0ea8cebc0ce416ae225e124da95bb88dcb87
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Boot.c b/package/UniXNUPkg/Library/UniXNULib/Boot.c
+index 4b1e7375a12442feec572c513dcd9e72a8902b2b..f41abfa2406b79da1edddcb8f4e20b46f7aab381 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/Boot.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Boot.c
+@@ -55,6 +55,9 @@ RunXnu (
+   UNIXNU_LOADER_KEXT             *Kexts;
+   UINTN                         KextCount;
+ 
++#if T733_USB_MENU
++  T733BootStage (3);
++#endif
+   Status = gBS->LocateProtocol (&gUniXNULoaderProtocolGuid, NULL, (VOID **)&Loader);
+   if (EFI_ERROR (Status)) {
+     UniXNULog ("xnu: no loader protocol installed; UniXNU does not provide one");
+@@ -68,6 +71,9 @@ RunXnu (
+     return EFI_UNSUPPORTED;
+   }
+ 
++#if T733_USB_MENU
++  T733BootStage (4);
++#endif
+   Status = UniXNUStageKexts (Config, Entry, &Kexts, &KextCount);
+   if (EFI_ERROR (Status)) {
+     return Status;
+@@ -90,6 +96,9 @@ RunXnu (
+   Request.Kexts          = Kexts;
+   Request.KextCount      = KextCount;
+   UniXNULog ("xnu: handing off %u staged kext(s) to loader", (UINT32)KextCount);
++#if T733_USB_MENU
++  T733BootStage (5);
++#endif
+   Status = Loader->Boot (Loader, &Request);
+   UniXNUFreeKexts (Kexts, KextCount);
+   return Status;
+@@ -138,12 +147,18 @@ UniXNUBootEntry (
+     FirmwareFdt = NULL;
+   }
+ 
++#if T733_USB_MENU
++  T733BootStage (1);
++#endif
+   Status = UniXNUPrepareDeviceTree (Config, Entry, &Fdt, &FdtSize);
+   if (EFI_ERROR (Status)) {
+     return Status;
+   }
+ 
+   if (Entry->Initrd != NULL) {
++#if T733_USB_MENU
++    T733BootStage (2);
++#endif
+     Status = UniXNUReadFile (Entry->Volume, Entry->Initrd, &Initrd, &InitrdSize);
+     if (EFI_ERROR (Status)) {
+       UniXNULog ("boot: cannot read initrd %s: %r", Entry->Initrd, Status);
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Internal.h b/package/UniXNUPkg/Library/UniXNULib/Internal.h
-index 2524c40..fd1945a 100644
+index 2524c40c5e98bd8e9ed89d7831b39331e79f2247..c16f461b47c03579e631138f1277d6aeed2d19ad 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Internal.h
 +++ b/package/UniXNUPkg/Library/UniXNULib/Internal.h
-@@ -516,6 +516,7 @@ typedef struct {
+@@ -294,6 +294,18 @@ typedef struct {
+   UINTN          KitsSkipped;
+ } UNIXNU_CONFIG;
+ 
++#if T733_USB_MENU
++UNIXNU_ENTRY *T733AppendRecovery (UNIXNU_CONFIG *Menu);
++typedef VOID (*T733_PROGRESS)(VOID *Context, CONST CHAR16 *Message);
++EFI_STATUS T733RebootRecovery (BOOLEAN *Attempted, T733_PROGRESS Show, VOID *Context);
++BOOLEAN T733TakeDiagnostic (VOID);
++BOOLEAN T733UsbStart (UNIXNU_CONFIG *Menu);
++BOOLEAN T733UsbPoll (UINTN *Selected);
++BOOLEAN T733UsbStop (VOID);
++VOID T733BootStage (UINTN Stage);
++VOID T733BootReturned (EFI_STATUS Status);
++#endif
++
+ /**
+   Find a config file on the boot volume or any other volume and parse it;
+   fall back to the built-in configuration. Never fails.
+@@ -516,6 +528,7 @@ typedef struct {
    UINTN                           ContentTop;       ///< Top of the plugin content region.
    UINTN                           ContentBottom;    ///< Bottom of the plugin content region.
    UINTN                           VisibleRows;
@@ -307,11 +392,96 @@ index 2524c40..fd1945a 100644
    UINTN                           TextColumns;      ///< Text mode only.
    UINTN                           TextRows;
    CHAR16                          Info[96];         ///< Injection summary line.
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Main.c b/package/UniXNUPkg/Library/UniXNULib/Main.c
+index c54a57ae8912b042baadcf499b0933b8fe88904f..8c13ee13da62cca2efcbce83b226ed782540838e 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/Main.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Main.c
+@@ -11,6 +11,14 @@
+ 
+ STATIC EFI_SERIAL_IO_PROTOCOL  *mSerial;
+ 
++#if T733_USB_MENU
++STATIC VOID
++T733Progress (VOID *Context, CONST CHAR16 *Message)
++{
++  UniXNUUiDrawStatus ((UNIXNU_UI *)Context, 2, Message);
++}
++#endif
++
+ VOID
+ UniXNULogInit (
+   VOID
+@@ -61,6 +69,9 @@ UniXNURun (
+   BOOLEAN          Countdown;
+   UNIXNU_ENTRY         *Entry;
+   UNIXNU_ENTRY         BootCopy;
++#if T733_USB_MENU
++  UNIXNU_ENTRY         *Recovery;
++#endif
+ 
+   //
+   // A boot manager waits for people; the 5 minute BDS watchdog does not.
+@@ -106,6 +117,9 @@ UniXNURun (
+   UniXNUInjectDrivers (ImageHandle, &Config, &Stats);
+   UniXNUInjectAcpi (&Config, &Stats);
+ 
++#if T733_USB_MENU
++  Recovery = T733AppendRecovery (&Config);
++#endif
+   UniXNUUiInit (&Config, &Ui);
+ 
+   UnicodeSPrint (
+@@ -122,6 +136,20 @@ UniXNURun (
+   for ( ; ;) {
+     Index  = UniXNUMenuRun (&Ui, &Config, Countdown);
+     Entry  = &Config.Entries[Index];
++#if T733_USB_MENU
++    if (Entry == Recovery) {
++      BOOLEAN Attempted;
++      // MenuRun has already stopped the USB controller and its DMA.
++      Status = T733RebootRecovery (&Attempted, T733Progress, &Ui);
++      if (Attempted) {
++        // Preserve the last diagnostic message. Do not try any other boot path.
++        CpuDeadLoop ();
++      }
++      UnicodeSPrint (Ui.Notice, sizeof (Ui.Notice), L"TWRP request stopped: %r", Status);
++      Countdown = FALSE;
++      continue;
++    }
++#endif
+     BootCopy = *Entry;
+     if (Entry->Confirm != NULL) {
+       UINTN  Choice;
+@@ -154,7 +182,13 @@ UniXNURun (
+       continue;
+     }
+ 
++#if T733_USB_MENU
++    T733BootStage (0);
++#endif
+     Status = UniXNUBootEntry (ImageHandle, &Config, &BootCopy);
++#if T733_USB_MENU
++    T733BootReturned (Status);
++#endif
+     if ((Entry->Type == UniXNUEntryAction) && (Entry->Action == UniXNUActionExit)) {
+       return EFI_SUCCESS;
+     }
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Menu.c b/package/UniXNUPkg/Library/UniXNULib/Menu.c
-index e3e4619..84629ed 100644
+index e3e4619d3edf1e66268fbad16f621012167dfb80..804811a329b7c8342deddace4d285ccbe845a18e 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Menu.c
 +++ b/package/UniXNUPkg/Library/UniXNULib/Menu.c
-@@ -20,6 +20,70 @@
+@@ -13,13 +13,81 @@
+ 
+ #include "Internal.h"
+ 
++#if T733_USB_MENU
++#define TICK_MS             5
++#else
+ #define TICK_MS             100
++#endif
+ #define DEFAULT_ROTATE_SEC  2
+ 
+ #ifndef SCAN_SUSPEND
  #define SCAN_SUSPEND  0x0102
  #endif
  
@@ -382,7 +552,7 @@ index e3e4619..84629ed 100644
  //
  // Physical input = a SimpleTextIn instance that sits on a device path; the
  // ConSplitter's virtual handle has none.
-@@ -83,6 +147,43 @@ DrawCountdown (
+@@ -83,6 +151,43 @@ DrawCountdown (
    UniXNUUiDrawStatus (Ui, 0, Line);
  }
  
@@ -426,7 +596,7 @@ index e3e4619..84629ed 100644
  UINTN
  UniXNUMenuRun (
    IN UNIXNU_UI      *Ui,
-@@ -98,7 +199,6 @@ UniXNUMenuRun (
+@@ -98,7 +203,6 @@ UniXNUMenuRun (
    EFI_INPUT_KEY  Key;
    UINTN          Selected;
    UINTN          Previous;
@@ -434,7 +604,7 @@ index e3e4619..84629ed 100644
    BOOLEAN        HasInput;
    BOOLEAN        UserActive;
    INTN           RemainingMs;
-@@ -106,10 +206,14 @@ UniXNUMenuRun (
+@@ -106,10 +210,14 @@ UniXNUMenuRun (
    UINTN          RotateAccum;
    INTN           LastShownSecond;
    UINTN          Count;
@@ -449,7 +619,7 @@ index e3e4619..84629ed 100644
  
    if (!Countdown) {
      RemainingMs = HasInput ? -1 : (INTN)Config->FallbackTimeout * 1000;
-@@ -125,20 +229,22 @@ UniXNUMenuRun (
+@@ -125,20 +233,22 @@ UniXNUMenuRun (
    }
  
    UniXNUUiDrawFrame (Ui, Config);
@@ -476,10 +646,45 @@ index e3e4619..84629ed 100644
    UniXNULog (
      "menu: shown %u entries, default %u '%a', timeout %d ms, input %a, rotate %u ms",
      (UINT32)Count,
-@@ -185,6 +291,10 @@ UniXNUMenuRun (
+@@ -167,6 +277,15 @@ UniXNUMenuRun (
+     Events[EventCount++] = gST->ConIn->WaitForKey;
+   }
  
++#if T733_USB_MENU
++  // Serial selection remains limited to the initial menu. Consume the
++  // diagnostic opportunity even if USB is unavailable on this invocation.
++  BOOLEAN Diagnostic = !Countdown && T733TakeDiagnostic ();
++  if ((Countdown || Diagnostic) && !Builtin && HasInput && T733UsbStart (Config)) {
++    UniXNUUiDrawStatus (Ui, 2, Diagnostic ? L"USB last status only   |   Volume keys take local control"
++                                         : L"USB menu ready   |   Volume keys take local control");
++  }
++#endif
+   UserActive      = FALSE;
+   RotateAccum     = 0;
+   LastShownSecond = -2;
+@@ -180,11 +299,29 @@ UniXNUMenuRun (
+ 
+     Status = gBS->WaitForEvent (EventCount, Events, &Signaled);
+     if (EFI_ERROR (Status)) {
++#if T733_USB_MENU
++      // A highlighted entry alone is never a request to reboot.
++      Selected = Config->DefaultIndex;
++#endif
+       break;
+     }
+ 
++#if T733_USB_MENU
++    if (Signaled == 0 && EventCount > 1 && !EFI_ERROR (gBS->CheckEvent (Events[1]))) {
++      Signaled = 1;
++    }
++#endif
      Previous = Selected;
      if (Signaled == 0) {
++#if T733_USB_MENU
++      if (!UserActive && T733UsbPoll (&Selected)) {
++        break;
++      }
++#endif
 +      if (Builtin) {
 +        DrawRecoveryStatus (Ui, RecoveryStatus);
 +      }
@@ -487,16 +692,21 @@ index e3e4619..84629ed 100644
        if (RemainingMs > 0) {
          RemainingMs -= TICK_MS;
          if (RemainingMs <= 0) {
-@@ -206,6 +316,8 @@ UniXNUMenuRun (
+@@ -206,6 +343,13 @@ UniXNUMenuRun (
          continue;
        }
  
++#if T733_USB_MENU
++      if (!UserActive) {
++        T733UsbStop ();
++      }
++#endif
 +      DrawKeyValue (Ui, &Key);
 +
        if (!UserActive) {
          //
          // The first key takes over: no more countdown or rotation, and the
-@@ -228,17 +340,14 @@ UniXNUMenuRun (
+@@ -228,22 +372,26 @@ UniXNUMenuRun (
          Selected = Key.UnicodeChar - L'1';
          UniXNULog ("menu: key %c, booting %u", Key.UnicodeChar, (UINT32)Selected);
          break;
@@ -516,7 +726,19 @@ index e3e4619..84629ed 100644
      }
    }
  
-@@ -453,6 +562,8 @@ UniXNUMenuConfirm (
+   gBS->SetTimer (Timer, TimerCancel, 0);
+   gBS->CloseEvent (Timer);
++#if T733_USB_MENU
++  if (!T733UsbStop ()) {
++    UniXNUUiDrawStatus (Ui, 2, L"USB did not stop. Power off before booting.");
++    gRT->ResetSystem (EfiResetShutdown, EFI_DEVICE_ERROR, 0, NULL);
++    CpuDeadLoop ();
++  }
++#endif
+   return Selected;
+ }
+ 
+@@ -453,6 +601,8 @@ UniXNUMenuConfirm (
        continue;
      }
  
@@ -525,7 +747,7 @@ index e3e4619..84629ed 100644
      if (Items > 0) {
        if (Key.ScanCode == SCAN_UP) {
          Shown = (Shown + Items - 1) % Items;
-@@ -465,7 +576,7 @@ UniXNUMenuConfirm (
+@@ -465,7 +615,7 @@ UniXNUMenuConfirm (
        }
      }
  
@@ -534,8 +756,642 @@ index e3e4619..84629ed 100644
        if (Items > 0) {
          if (Shown + 1 == Items) {
            return FALSE;
+diff --git a/package/UniXNUPkg/Library/UniXNULib/T733Recovery.c b/package/UniXNUPkg/Library/UniXNULib/T733Recovery.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..93149730e157e0e5dcffd12791227679705b4b74
+--- /dev/null
++++ b/package/UniXNUPkg/Library/UniXNULib/T733Recovery.c
+@@ -0,0 +1,121 @@
++/** @file
++  T733 only. PMK8350 SDAM2 restart_reason, as in usb-return02.
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++#include "Internal.h"
++#if T733_USB_MENU
++#include <Library/IoLib.h>
++
++// NativeQcomSpmi v5. EE0, SID0, peripheral 0x71, offset 0x48.
++// There is deliberately no caller-selectable address or reset target.
++STATIC EFI_STATUS
++ReasonByte (UINTN Apid, BOOLEAN Write, UINT8 *Value)
++{
++  UINTN Base = Write ? 0x0C600000 + Apid * 0x10000 : 0x0E600000 + Apid * 0x80;
++  if (Write) {
++    MmioWrite32 (Base + 0x10, *Value);
++  }
++  MmioWrite32 (Base, (Write ? 0 : BIT27) | (0x48U << 4));
++  for (UINTN I = 0; I < 1000; ++I) {
++    UINT32 Status = MmioRead32 (Base + 8);
++    if ((Status & 14) != 0) {
++      return EFI_DEVICE_ERROR;
++    }
++    if ((Status & 1) != 0) {
++      if (!Write) {
++        *Value = (UINT8)MmioRead32 (Base + 0x18);
++      }
++      return EFI_SUCCESS;
++    }
++    gBS->Stall (1);
++  }
++  return EFI_TIMEOUT;
++}
++
++STATIC EFI_STATUS
++SetRecoveryReason (BOOLEAN *Attempted, UINTN *SelectedApid, UINT8 *Expected)
++{
++  UINTN Apid = MAX_UINTN;
++  UINT8 Old, Current, Wanted;
++  EFI_STATUS Status;
++
++  *Attempted = FALSE;
++  if (MmioRead32 (0x0C440000) != 0x50020000) {
++    return EFI_UNSUPPORTED;
++  }
++  for (UINTN I = 0; I < 512; ++I) {
++    if (((MmioRead32 (0x0C440900 + 4 * I) >> 8) & 0xFFF) != 0x71 ||
++        (MmioRead32 (0x0C40A700 + 4 * I) & 7) != 0) {
++      continue;
++    }
++    if (Apid != MAX_UINTN) {
++      return EFI_DEVICE_ERROR;
++    }
++    Apid = I;
++  }
++  if (Apid == MAX_UINTN) {
++    return EFI_ACCESS_DENIED;
++  }
++  Status = ReasonByte (Apid, FALSE, &Old);
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
++  // Only idle and NORMALBOOT may be replaced. Preserve the unrelated bit 0.
++  if ((Old >> 1) != 0 && (Old >> 1) != 0x14) {
++    return EFI_ACCESS_DENIED;
++  }
++  Status = ReasonByte (Apid, FALSE, &Current);
++  if (EFI_ERROR (Status) || Current != Old) {
++    return EFI_NOT_READY;
++  }
++  Wanted = (Old & 1) | 2;
++  *SelectedApid = Apid;
++  *Expected = Wanted;
++  *Attempted = TRUE;
++  Status = ReasonByte (Apid, TRUE, &Wanted);
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
++  Status = ReasonByte (Apid, FALSE, &Current);
++  if (EFI_ERROR (Status) || Current != Wanted) {
++    return EFI_DEVICE_ERROR;
++  }
++  return EFI_SUCCESS;
++}
++
++EFI_STATUS
++T733RebootRecovery (BOOLEAN *Attempted, T733_PROGRESS Show, VOID *Context)
++{
++  UINTN Apid = 0;
++  UINT8 Expected = 0, Current = 0;
++  EFI_TPL OldTpl;
++  EFI_STATUS Status;
++
++  Show (Context, L"TWRP 1/3: USB stopped. Checking PMK8350...");
++  gBS->Stall (1000000);
++  OldTpl = gBS->RaiseTPL (TPL_NOTIFY);
++  Status = SetRecoveryReason (Attempted, &Apid, &Expected);
++  gBS->RestoreTPL (OldTpl);
++  if (EFI_ERROR (Status)) {
++    if (*Attempted) {
++      Show (Context, L"TWRP stopped: write or first readback failed.");
++    }
++    return Status;
++  }
++  // Leave an observable checkpoint after USB disconnect. Do not retry a write.
++  Show (Context, L"TWRP 2/3: recovery flag read back. Checking stability...");
++  gBS->Stall (2000000);
++  OldTpl = gBS->RaiseTPL (TPL_NOTIFY);
++  Status = ReasonByte (Apid, FALSE, &Current);
++  gBS->RestoreTPL (OldTpl);
++  if (EFI_ERROR (Status) || Current != Expected) {
++    Show (Context, L"TWRP stopped: delayed readback failed.");
++    return EFI_DEVICE_ERROR;
++  }
++  Show (Context, L"TWRP 3/3: flag verified twice. Resetting...");
++  gBS->Stall (1000000);
++  gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
++  Show (Context, L"TWRP stopped: firmware reset returned.");
++  return EFI_DEVICE_ERROR;
++}
++#endif
+diff --git a/package/UniXNUPkg/Library/UniXNULib/T733UsbMenu.c b/package/UniXNUPkg/Library/UniXNULib/T733UsbMenu.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..d8ed5e737cfe32b8f243446cfd5235a6f1e92653
+--- /dev/null
++++ b/package/UniXNUPkg/Library/UniXNULib/T733UsbMenu.c
+@@ -0,0 +1,501 @@
++/** @file
++  SM-T733 boot menu CDC ACM. No shell, storage or arbitrary menu indices.
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++#include "Internal.h"
++#if T733_USB_MENU
++#include <Protocol/UsbFunctionIo.h>
++
++#define RX EfiUsbEndpointDirectionDeviceRx
++#define TX EfiUsbEndpointDirectionDeviceTx
++#define CAPACITY 512
++
++STATIC EFI_USB_DEVICE_DESCRIPTOR Device = {
++  18, 1, 0x0200, 2, 0, 0, 64, 0x1209, 0x0001, 0x0100, 1, 2, 3, 1
++};
++STATIC EFI_USB_CONFIG_DESCRIPTOR Config = {9, 2, 67, 2, 1, 0, 0x80, 250};
++STATIC EFI_USB_INTERFACE_DESCRIPTOR Acm = {9, 4, 0, 0, 1, 2, 2, 1, 0};
++STATIC EFI_USB_INTERFACE_DESCRIPTOR Data = {9, 4, 1, 0, 2, 10, 0, 0, 0};
++STATIC CONST UINT8 Functional[] = {
++  5, 0x24, 0, 0x10, 1,  5, 0x24, 1, 0, 1,
++  4, 0x24, 2, 2,        5, 0x24, 6, 0, 1
++};
++STATIC EFI_USB_ENDPOINT_DESCRIPTOR Notification = {7, 5, 0x82, 3, 16, 4};
++STATIC EFI_USB_ENDPOINT_DESCRIPTOR Out = {7, 5, 1, 2, 512, 0};
++STATIC EFI_USB_ENDPOINT_DESCRIPTOR In = {7, 5, 0x81, 2, 512, 0};
++STATIC EFI_USB_ENDPOINT_DESCRIPTOR *Interrupts[] = {&Notification};
++STATIC EFI_USB_ENDPOINT_DESCRIPTOR *Streams[] = {&Out, &In};
++STATIC EFI_USB_INTERFACE_INFO ControlInfo = {&Acm, Interrupts};
++STATIC EFI_USB_INTERFACE_INFO DataInfo = {&Data, Streams};
++STATIC EFI_USB_INTERFACE_INFO *Interfaces[] = {&ControlInfo, &DataInfo};
++STATIC EFI_USB_CONFIG_INFO ConfigInfo = {&Config, Interfaces};
++STATIC EFI_USB_CONFIG_INFO *Configs[] = {&ConfigInfo};
++STATIC EFI_USB_DEVICE_INFO Info = {&Device, Configs};
++
++typedef enum {Idle, DataIn, LineOut, StatusIn, StatusOut} CONTROL;
++typedef enum {Waiting, Receiving, Sending} STREAM;
++STATIC struct {
++  EFI_USBFN_IO_PROTOCOL *Io;
++  UINT8 *Ep0;
++  UINT8 *Bulk;
++  UINT8 Line[7];
++  UINT8 Configuration;
++  UINT8 Next;
++  BOOLEAN Change;
++  BOOLEAN HighSpeed;
++  BOOLEAN Started;
++  BOOLEAN Failed;
++  BOOLEAN Armed;
++  BOOLEAN BadLine;
++  CONTROL Control;
++  STREAM Stream;
++  UINTN Expected;
++  UINTN ReplyLength;
++  CHAR8 Command[32];
++  UINTN Used;
++  UINTN Pending;
++  UINTN Chosen;
++  UINTN Stock;
++  UINTN Test;
++  UINTN Recovery;
++} Port;
++
++STATIC UNIXNU_ENTRY *mRecovery;
++
++STATIC UINTN
++FindEntry (UNIXNU_CONFIG *Menu, CONST CHAR8 *Id, CONST CHAR16 *Path)
++{
++  UINTN Found = MAX_UINTN;
++  for (UINTN I = 0; I < Menu->EntryCount; I++) {
++    UNIXNU_ENTRY *E = &Menu->Entries[I];
++    if (E->Id == NULL || AsciiStrCmp (E->Id, Id) != 0) {
++      continue;
++    }
++    if (Found != MAX_UINTN || E->Type != UniXNUEntryXnu || E->Confirm != NULL ||
++        E->ConfirmCount != 0 || E->Path == NULL || StrCmp (E->Path, Path) != 0 ||
++        E->Args == NULL || StrStr (E->Args, L"sheng-data-reset") != NULL) {
++      return MAX_UINTN;
++    }
++    Found = I;
++  }
++  return Found;
++}
++
++// Append only to this board's normal interactive menu. No TOML action or
++// user-supplied name can designate a recovery entry.
++UNIXNU_ENTRY *
++T733AppendRecovery (UNIXNU_CONFIG *Menu)
++{
++  UINTN Count = Menu->EntryCount;
++  UNIXNU_ENTRY *Entries;
++  mRecovery = NULL;
++  if (Menu->Volume == NULL || Menu->Timeout >= 0 || Menu->DefaultIndex >= Count ||
++      Count >= MAX_UINTN / sizeof (*Entries) ||
++      FindEntry (Menu, "xnu", L"\\EFI\\UniXNU\\Payloads\\kernel.macho") != Menu->DefaultIndex) {
++    return NULL;
++  }
++  Entries = ReallocatePool (Count * sizeof (*Entries), (Count + 1) * sizeof (*Entries), Menu->Entries);
++  if (Entries == NULL) {
++    return NULL;
++  }
++  Menu->Entries = Entries;
++  Menu->EntryCount = Count + 1;
++  mRecovery = &Entries[Count];
++  ZeroMem (mRecovery, sizeof (*mRecovery));
++  mRecovery->Type = UniXNUEntryAction;
++  mRecovery->Title = L"Reboot to TWRP";
++  return mRecovery;
++}
++
++STATIC VOID
++ResetStream (VOID)
++{
++  Port.Stream = Waiting;
++  Port.Pending = Port.Chosen = MAX_UINTN;
++  Port.Used = 0;
++  Port.Armed = Port.BadLine = FALSE;
++}
++
++STATIC VOID
++Transfer (UINT8 Ep, EFI_USBFN_ENDPOINT_DIRECTION Direction, UINTN Length)
++{
++  UINTN Size = Length;
++  if (EFI_ERROR (Port.Io->Transfer (Port.Io, Ep, Direction, &Size, Ep ? Port.Bulk : Port.Ep0)) ||
++      Size != Length) {
++    Port.Failed = TRUE;
++  }
++}
++
++STATIC VOID
++ControlTransfer (CONTROL State, UINTN Length)
++{
++  Port.Expected = Length;
++  Port.Control = State;
++  Transfer (0, (State == StatusOut || State == LineOut) ? RX : TX, Length);
++}
++
++STATIC UINTN
++Descriptor (UINT16 Value)
++{
++  CONST CHAR16 *Strings[] = {NULL, L"T733", L"T733 Boot Menu", L"T733UEFI001"};
++  CONST UINT8 Qualifier[] = {10, 6, 0, 2, 2, 0, 0, 64, 1, 0};
++  UINT8 *B = Port.Ep0;
++  UINT8 Index = (UINT8)Value;
++  BOOLEAN High;
++  switch (Value) {
++    case 0x100:
++      CopyMem (B, &Device, sizeof (Device));
++      return sizeof (Device);
++    case 0x600:
++      CopyMem (B, Qualifier, sizeof (Qualifier));
++      return sizeof (Qualifier);
++    case 0x200:
++    case 0x700:
++      High = Value == 0x200 ? Port.HighSpeed : !Port.HighSpeed;
++      CopyMem (B, &Config, 9);
++      B[1] = (UINT8)(Value >> 8);
++      CopyMem (B + 9, &Acm, 9);
++      CopyMem (B + 18, Functional, sizeof (Functional));
++      CopyMem (B + 37, &Notification, 7);
++      B[43] = High ? 4 : 1;
++      CopyMem (B + 44, &Data, 9);
++      CopyMem (B + 53, &Out, 7);
++      CopyMem (B + 60, &In, 7);
++      B[57] = B[64] = High ? 0 : 64;
++      B[58] = B[65] = High ? 2 : 0;
++      return Config.TotalLength;
++    case 0x300:
++      B[0] = 4; B[1] = 3; B[2] = 9; B[3] = 4;
++      return 4;
++    case 0x301:
++    case 0x302:
++    case 0x303:
++      B[0] = (UINT8)StrSize (Strings[Index]);
++      B[1] = 3;
++      CopyMem (B + 2, Strings[Index], B[0] - 2);
++      return B[0];
++    default:
++      return 0;
++  }
++}
++
++STATIC VOID
++Setup (EFI_USB_DEVICE_REQUEST *R)
++{
++  BOOLEAN Stall = TRUE;
++  UINT16 Key = (UINT16)((R->RequestType << 8) | R->Request);
++  UINT16 V = R->Value, I = R->Index, L = R->Length;
++  UINTN Size = 0;
++  Port.Control = Idle;
++  Port.Change = FALSE;
++  ZeroMem (Port.Ep0, CAPACITY);
++  if (Key == 0x8006 && L > 0) {
++    Size = Descriptor (V);
++  } else if (Key == 0x8008 && I == 0 && V == 0 && L == 1) {
++    Port.Ep0[0] = Port.Configuration;
++    Size = 1;
++  } else if ((Key == 0x8000 || Key == 0x8100 || Key == 0x8200) && L == 2 && V == 0) {
++    Size = 2;
++  } else if (Key == 0x810A && I <= 1 && V == 0 && L == 1 && Port.Configuration) {
++    Size = 1;
++  } else if ((Key == 9 && V <= 1 && I == 0 && L == 0) ||
++             (Key == 0x010B && V == 0 && I <= 1 && L == 0 && Port.Configuration)) {
++    // USBFN resets non-control endpoints on either request.
++    ResetStream ();
++    Port.Next = Key == 9 ? (UINT8)V : Port.Configuration;
++    Port.Configuration = 0;
++    Port.Change = TRUE;
++    ControlTransfer (StatusIn, 0);
++    return;
++  } else if (Key == 0x2120 && I == 0 && V == 0 && L == 7 && Port.Configuration) {
++    ControlTransfer (LineOut, 7);
++    return;
++  } else if (Key == 0xA121 && I == 0 && V == 0 && L == 7 && Port.Configuration) {
++    CopyMem (Port.Ep0, Port.Line, 7);
++    Size = 7;
++  } else if (Key == 0x2122 && I == 0 && L == 0 && Port.Configuration) {
++    if (!(V & 1)) {
++      Port.Armed = FALSE;
++      Port.Used = 0;
++      Port.Pending = MAX_UINTN;
++    }
++    ControlTransfer (StatusIn, 0);
++    return;
++  }
++  if (Size != 0) {
++    ControlTransfer (DataIn, MIN (Size, L));
++  } else if (EFI_ERROR (Port.Io->SetEndpointStallState (Port.Io, 0, RX, &Stall))) {
++    Port.Failed = TRUE;
++  }
++}
++
++STATIC VOID
++ControlDone (EFI_USBFN_TRANSFER_RESULT *Result)
++{
++  CONTROL State = Port.Control;
++  if (State == Idle || Result->Buffer != Port.Ep0 || Port.Expected != Result->BytesTransferred ||
++      Result->Direction != ((State == StatusOut || State == LineOut) ? RX : TX)) {
++    Port.Failed = TRUE;
++    return;
++  }
++  if (State == DataIn) {
++    ControlTransfer (StatusOut, 0);
++  } else if (State == LineOut) {
++    CopyMem (Port.Line, Port.Ep0, 7);
++    ControlTransfer (StatusIn, 0);
++  } else {
++    Port.Control = Idle;
++    if (Port.Change) {
++      Port.Change = FALSE;
++      Port.Configuration = Port.Next;
++    }
++  }
++}
++
++// One printable line at a time. A boot request requires a preceding query
++// in this USB session. Framing errors discard the entire line, including suffixes.
++// Application lifetime only. A new instance cannot report a previous
++// invocation. Never persist status, touch firmware variables or echo args.
++STATIC CHAR8 mLast[] = "T733 LAST RETURNED 0 0000000000000000\n";
++STATIC BOOLEAN mReturned;
++STATIC BOOLEAN mRemoteXnu;
++STATIC BOOLEAN mLastOnly;
++
++// The initial serial choice is consumed. If the XNU loader actually returned,
++// allow only a status read on the immediately following menu. A physical
++// selection, a tools menu, and recovery actions never enable this path.
++BOOLEAN
++T733TakeDiagnostic (VOID)
++{
++  mLastOnly = mRemoteXnu && mReturned;
++  mRemoteXnu = FALSE;
++  return mLastOnly;
++}
++
++VOID
++T733BootStage (UINTN Stage)
++{
++  mReturned = FALSE;
++  mLast[sizeof ("T733 LAST RETURNED ") - 1] = (CHAR8)('0' + Stage);
++}
++
++VOID
++T733BootReturned (EFI_STATUS Status)
++{
++  for (UINTN I = 0; I < 16; ++I) {
++    mLast[sizeof (mLast) - 3 - I] = "0123456789ABCDEF"[Status & 15];
++    Status >>= 4;
++  }
++  mReturned = TRUE;
++}
++
++STATIC CONST CHAR8 *
++Parse (UINT8 *Bytes, UINTN Size)
++{
++  CONST CHAR8 *Reply = "T733 REJECT\n";
++  for (UINTN I = 0; I < Size; ++I) {
++    UINT8 C = Bytes[I];
++    if (C != '\n') {
++      if (C < 32 || C > 126 || Port.Used >= sizeof (Port.Command) - 1) {
++        Port.BadLine = TRUE;
++      } else if (!Port.BadLine) {
++        Port.Command[Port.Used++] = (CHAR8)C;
++      }
++      continue;
++    }
++    Port.Command[Port.Used] = 0;
++    Port.Pending = MAX_UINTN;
++    if (!Port.BadLine && I + 1 == Size) {
++      if (AsciiStrCmp (Port.Command, "T733 LAST") == 0) {
++        Port.Armed = FALSE;
++        Port.Used = 0;
++        return mReturned ? mLast : "T733 LAST FRESH\n";
++      }
++      if (mLastOnly) {
++        Port.Armed = FALSE;
++        Port.Used = 0;
++        return Reply;
++      }
++      if (AsciiStrCmp (Port.Command, "T733 STATUS") == 0) {
++        Port.Armed = TRUE;
++        Port.Used = 0;
++        if (Port.Recovery != MAX_UINTN) {
++          return Port.Test == MAX_UINTN ? "T733 MENU 2 STOCK TWRP\n" : "T733 MENU 2 STOCK TEST TWRP\n";
++        }
++        return Port.Test == MAX_UINTN ? "T733 MENU 1 STOCK\n" : "T733 MENU 1 STOCK TEST\n";
++      }
++      if (Port.Armed && AsciiStrCmp (Port.Command, "T733 BOOT STOCK") == 0) {
++        Port.Pending = Port.Stock;
++        Reply = "T733 OK STOCK\n";
++      } else if (Port.Armed && Port.Test != MAX_UINTN &&
++                 AsciiStrCmp (Port.Command, "T733 BOOT TEST") == 0) {
++        Port.Pending = Port.Test;
++        Reply = "T733 OK TEST\n";
++      } else if (Port.Armed && Port.Recovery != MAX_UINTN &&
++                 AsciiStrCmp (Port.Command, "T733 BOOT TWRP") == 0) {
++        Port.Pending = Port.Recovery;
++        Reply = "T733 OK TWRP\n";
++      }
++    }
++    Port.Armed = FALSE;
++    Port.Used = 0;
++    Port.BadLine = I + 1 != Size && Bytes[Size - 1] != '\n';
++    return Reply;
++  }
++  return NULL;
++}
++
++STATIC VOID
++BulkDone (EFI_USBFN_TRANSFER_RESULT *Result)
++{
++  CONST CHAR8 *Reply;
++  if (Result->Buffer != Port.Bulk || Result->BytesTransferred > CAPACITY) {
++    Port.Failed = TRUE;
++  } else if (Port.Stream == Receiving && Result->Direction == RX) {
++    Reply = Parse (Port.Bulk, Result->BytesTransferred);
++    Port.Stream = Waiting;
++    if (Reply != NULL) {
++      Port.ReplyLength = AsciiStrLen (Reply);
++      CopyMem (Port.Bulk, Reply, Port.ReplyLength);
++      Port.Stream = Sending;
++      Transfer (1, TX, Port.ReplyLength);
++    }
++  } else if (Port.Stream == Sending && Result->Direction == TX &&
++             Port.ReplyLength == Result->BytesTransferred) {
++    Port.Stream = Waiting;
++    Port.Chosen = Port.Pending;
++    Port.Pending = MAX_UINTN;
++  } else {
++    Port.Failed = TRUE;
++  }
++}
++
++BOOLEAN
++T733UsbStop (VOID)
++{
++  if (Port.Io != NULL) {
++    if (Port.Started) {
++      // Never release a DMA buffer or hand off to the OS while USB is active.
++      if (Port.Stream != Waiting) {
++        Port.Io->AbortTransfer (Port.Io, 1, Port.Stream == Receiving ? RX : TX);
++      }
++      if (EFI_ERROR (Port.Io->StopController (Port.Io))) {
++        return FALSE;
++      }
++    }
++    if (Port.Ep0 != NULL) {
++      Port.Io->FreeTransferBuffer (Port.Io, Port.Ep0);
++    }
++    if (Port.Bulk != NULL) {
++      Port.Io->FreeTransferBuffer (Port.Io, Port.Bulk);
++    }
++  }
++  ZeroMem (&Port, sizeof (Port));
++  return TRUE;
++}
++
++BOOLEAN
++T733UsbStart (UNIXNU_CONFIG *Menu)
++{
++  CONST UINT8 DefaultLine[] = {0, 0xc2, 1, 0, 0, 0, 8};
++  if (Port.Io != NULL) {
++    return FALSE;
++  }
++  Port.Recovery = Menu->EntryCount != 0 && mRecovery == &Menu->Entries[Menu->EntryCount - 1]
++                  ? Menu->EntryCount - 1 : MAX_UINTN;
++  Port.Stock = FindEntry (Menu, "xnu", L"\\EFI\\UniXNU\\Payloads\\kernel.macho");
++  Port.Test = FindEntry (Menu, "xnu-wpss-probe", L"\\EFI\\UniXNU\\Payloads\\wpss.macho");
++  if (Port.Stock == MAX_UINTN || Menu->Timeout >= 0 ||
++      EFI_ERROR (gBS->LocateProtocol (&gEfiUsbFunctionIoProtocolGuid, NULL, (VOID **)&Port.Io))) {
++    return FALSE;
++  }
++  CopyMem (Port.Line, DefaultLine, 7);
++  Port.HighSpeed = TRUE;
++  ResetStream ();
++  if (EFI_ERROR (Port.Io->AllocateTransferBuffer (Port.Io, CAPACITY, (VOID **)&Port.Ep0)) ||
++      EFI_ERROR (Port.Io->AllocateTransferBuffer (Port.Io, CAPACITY, (VOID **)&Port.Bulk)) ||
++      EFI_ERROR (Port.Io->StartController (Port.Io))) {
++    T733UsbStop ();
++    return FALSE;
++  }
++  Port.Started = TRUE;
++  if (EFI_ERROR (Port.Io->ConfigureEnableEndpoints (Port.Io, &Info))) {
++    T733UsbStop ();
++    return FALSE;
++  }
++  return TRUE;
++}
++
++BOOLEAN
++T733UsbPoll (UINTN *Selected)
++{
++  EFI_USBFN_MESSAGE Message;
++  EFI_USBFN_MESSAGE_PAYLOAD Payload;
++  EFI_STATUS Status;
++  if (!Port.Started || Port.Failed) {
++    return FALSE;
++  }
++  for (UINTN Budget = 0; Budget < 32; ++Budget) {
++    UINTN Size = sizeof (Payload);
++    Status = Port.Io->EventHandler (Port.Io, &Message, &Size, &Payload);
++    if (Status == EFI_NOT_READY || (!EFI_ERROR (Status) && Message == EfiUsbMsgNone)) {
++      break;
++    }
++    if (EFI_ERROR (Status)) {
++      Port.Failed = TRUE;
++      break;
++    }
++    switch (Message) {
++      case EfiUsbMsgSetupPacket:
++        Setup (&Payload.udr);
++        break;
++      case EfiUsbMsgEndpointStatusChangedRx:
++      case EfiUsbMsgEndpointStatusChangedTx:
++        if (Payload.utr.TransferStatus == UsbTransferStatusComplete) {
++          if (Payload.utr.EndpointIndex == 0) {
++            ControlDone (&Payload.utr);
++          } else if (Payload.utr.EndpointIndex == 1) {
++            BulkDone (&Payload.utr);
++          }
++        } else if (Payload.utr.TransferStatus != UsbTransferStatusActive &&
++                   Payload.utr.TransferStatus != UsbTransferStatusAborted) {
++          Port.Failed = TRUE;
++        }
++        break;
++      case EfiUsbMsgBusEventReset:
++      case EfiUsbMsgBusEventDetach:
++        ResetStream ();
++        Port.Configuration = 0;
++        Port.Control = Idle;
++        Port.Change = FALSE;
++        break;
++      case EfiUsbMsgBusEventSpeed:
++        Port.HighSpeed = Payload.ubs == UsbBusSpeedHigh;
++        Port.Failed = !Port.HighSpeed && Payload.ubs != UsbBusSpeedFull;
++        break;
++      default:
++        break;
++    }
++    if (Port.Failed || Port.Chosen != MAX_UINTN) {
++      break;
++    }
++  }
++  if (!Port.Failed && Port.Configuration && Port.Stream == Waiting &&
++      Port.Chosen == MAX_UINTN && Port.Control == Idle) {
++    Port.Stream = Receiving;
++    Transfer (1, RX, CAPACITY);
++  }
++  if (Port.Failed) {
++    T733UsbStop ();
++  } else if (Port.Chosen != MAX_UINTN) {
++    if (mLastOnly) {
++      Port.Chosen = MAX_UINTN;
++      return FALSE;
++    }
++    mRemoteXnu = Port.Chosen == Port.Stock || Port.Chosen == Port.Test;
++    *Selected = Port.Chosen;
++    return TRUE;
++  }
++  return FALSE;
++}
++#endif
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Ui.c b/package/UniXNUPkg/Library/UniXNULib/Ui.c
-index 4b06ab4..3b2da2e 100644
+index 4b06ab41a15ff662ef9bb48a414cba0e3c72c7de..3b2da2e1cceda48eaf14405204e694ee60054597 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Ui.c
 +++ b/package/UniXNUPkg/Library/UniXNULib/Ui.c
 @@ -576,7 +576,7 @@ DrawEntryPortrait (
@@ -584,9 +1440,50 @@ index 4b06ab4..3b2da2e 100644
    Pad = (Ui->RowHeight - Ch) / 2;
    Bg  = Selected ? mAccent : mRow;
    Tag = TypeTag (Entry);
+diff --git a/package/UniXNUPkg/Library/UniXNULib/UniXNULib.inf b/package/UniXNUPkg/Library/UniXNULib/UniXNULib.inf
+index 7a395a85bca36803c4f1ce8cb17bf63d4765f7e2..3106e0f1a6ca01be64a5cc01daaa4a38f5f51cbc 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/UniXNULib.inf
++++ b/package/UniXNUPkg/Library/UniXNULib/UniXNULib.inf
+@@ -23,6 +23,8 @@
+   Logo.c
+   Main.c
+   Menu.c
++  T733UsbMenu.c
++  T733Recovery.c
+   Slice.c
+   Toml.c
+   Ui.c
+@@ -38,6 +40,7 @@
+   DebugLib
+   DevicePathLib
+   FdtLib
++  IoLib
+   MemoryAllocationLib
+   PcdLib
+   PrintLib
+@@ -52,6 +55,7 @@
+   gUniXNUBlockSliceGuid        ## SOMETIMES_PRODUCES
+ 
+ [Protocols]
++  gEfiUsbFunctionIoProtocolGuid     ## SOMETIMES_CONSUMES
+   gEfiAcpiTableProtocolGuid         ## SOMETIMES_CONSUMES
+   gEfiBlockIoProtocolGuid           ## SOMETIMES_CONSUMES ## SOMETIMES_PRODUCES
+   gEfiPartitionInfoProtocolGuid     ## SOMETIMES_CONSUMES
+diff --git a/package/UniXNUPkg/UniXNUPkg.dsc b/package/UniXNUPkg/UniXNUPkg.dsc
+index 782e9f2c8d1e9372f9d0aba096d504320686424a..13e0a9aa5a1863b99947c081c4af1c8c9b6df621 100644
+--- a/package/UniXNUPkg/UniXNUPkg.dsc
++++ b/package/UniXNUPkg/UniXNUPkg.dsc
+@@ -25,6 +25,7 @@
+   DevicePathLib|MdePkg/Library/UefiDevicePathLib/UefiDevicePathLib.inf
+   FdtLib|MdePkg/Library/BaseFdtLib/BaseFdtLib.inf
+   HobLib|MdePkg/Library/DxeHobLib/DxeHobLib.inf
++  IoLib|MdePkg/Library/BaseIoLibIntrinsic/BaseIoLibIntrinsic.inf
+   MemoryAllocationLib|MdePkg/Library/UefiMemoryAllocationLib/UefiMemoryAllocationLib.inf
+   PcdLib|MdePkg/Library/BasePcdLibNull/BasePcdLibNull.inf
+   PrintLib|MdePkg/Library/BasePrintLib/BasePrintLib.inf
 diff --git a/patches/mesa/turnip-buffer-image-rectangle.patch b/patches/mesa/turnip-buffer-image-rectangle.patch
 new file mode 100644
-index 0000000..4ac6bb3
+index 0000000000000000000000000000000000000000..4ac6bb3a78995f9d8f9dc696e9f2304e0ab990ef
 --- /dev/null
 +++ b/patches/mesa/turnip-buffer-image-rectangle.patch
 @@ -0,0 +1,264 @@
@@ -855,7 +1752,7 @@ index 0000000..4ac6bb3
 + begin_end_tp('copy_image_to_buffer',
 +     toggle_name='clear_blit',
 diff --git a/patches/mesa/turnip-current-queue-priorities.patch b/patches/mesa/turnip-current-queue-priorities.patch
-index 427a6f8..477a0dd 100644
+index 427a6f89f96c3b76b46ca4b05f2aaedeed6db40a..477a0ddc3b2d27a28c9881a1b8da85b4009d65cf 100644
 --- a/patches/mesa/turnip-current-queue-priorities.patch
 +++ b/patches/mesa/turnip-current-queue-priorities.patch
 @@ -1,79 +1,49 @@
@@ -978,7 +1875,7 @@ index 427a6f8..477a0dd 100644
 +       darwin_process_priority = priority;
 diff --git a/patches/mesa/turnip-darwin-async-submit.patch b/patches/mesa/turnip-darwin-async-submit.patch
 new file mode 100644
-index 0000000..9ff4e2f
+index 0000000000000000000000000000000000000000..9ff4e2ff8407a1e3f7415c0afe434642bb1db2f4
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-async-submit.patch
 @@ -0,0 +1,618 @@
@@ -1602,7 +2499,7 @@ index 0000000..9ff4e2f
 ++#endif
 diff --git a/patches/mesa/turnip-darwin-bo-lifetime-v2-map.patch b/patches/mesa/turnip-darwin-bo-lifetime-v2-map.patch
 new file mode 100644
-index 0000000..f4b25c9
+index 0000000000000000000000000000000000000000..f4b25c910def27d79697ee2af4f645ee0765b57a
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-bo-lifetime-v2-map.patch
 @@ -0,0 +1,1543 @@
@@ -3151,7 +4048,7 @@ index 0000000..f4b25c9
 +       *device_local_memory_info = {
 diff --git a/patches/mesa/turnip-darwin-cached-coherent-memory.patch b/patches/mesa/turnip-darwin-cached-coherent-memory.patch
 new file mode 100644
-index 0000000..ae5b739
+index 0000000000000000000000000000000000000000..ae5b739ba68b9d2a7bed1451727fcfbe07c25807
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-cached-coherent-memory.patch
 @@ -0,0 +1,141 @@
@@ -3298,7 +4195,7 @@ index 0000000..ae5b739
 + void tu_bo_set_metadata(struct tu_device *dev, struct tu_bo *bo,
 diff --git a/patches/mesa/turnip-darwin-copy-metadata.patch b/patches/mesa/turnip-darwin-copy-metadata.patch
 new file mode 100644
-index 0000000..4c57ec9
+index 0000000000000000000000000000000000000000..4c57ec96c9fe160c72fb899d79118d508cd65713
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-copy-metadata.patch
 @@ -0,0 +1,111 @@
@@ -3414,7 +4311,7 @@ index 0000000..4c57ec9
 + begin_end_tp('copy_image_to_buffer',
 +     toggle_name='clear_blit',
 diff --git a/patches/mesa/turnip-darwin-kmd.patch b/patches/mesa/turnip-darwin-kmd.patch
-index ed8fa80..220fa8b 100644
+index ed8fa803136c02d7c556711990f09abd3993b6e1..220fa8bb681991a46ff28c65072f9edaadbb59d7 100644
 --- a/patches/mesa/turnip-darwin-kmd.patch
 +++ b/patches/mesa/turnip-darwin-kmd.patch
 @@ -171,9 +171,10 @@ index 82efb07..3b512f8 100644
@@ -5256,7 +6153,7 @@ index ed8fa80..220fa8b 100644
  +   device->has_raytracing = false;
 diff --git a/patches/mesa/turnip-darwin-metal-cache-stats.patch b/patches/mesa/turnip-darwin-metal-cache-stats.patch
 new file mode 100644
-index 0000000..a310b92
+index 0000000000000000000000000000000000000000..a310b92b0e0f0bb040a41c575f4775cfdfb3ee47
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-metal-cache-stats.patch
 @@ -0,0 +1,73 @@
@@ -5335,7 +6232,7 @@ index 0000000..a310b92
 +       darwin_wake_worker_locked(retire);
 diff --git a/patches/mesa/turnip-darwin-perfetto-capture.patch b/patches/mesa/turnip-darwin-perfetto-capture.patch
 new file mode 100644
-index 0000000..6e58517
+index 0000000000000000000000000000000000000000..6e5851771e4080fdf35babda48950891e647e993
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-perfetto-capture.patch
 @@ -0,0 +1,1488 @@
@@ -6829,7 +7726,7 @@ index 0000000..6e58517
 +    __entry->${arg.name} = ${arg.var};
 diff --git a/patches/mesa/turnip-darwin-pm4-capture.md b/patches/mesa/turnip-darwin-pm4-capture.md
 new file mode 100644
-index 0000000..387a9b6
+index 0000000000000000000000000000000000000000..387a9b63e15104013eb3059a800af33c56c530e9
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-pm4-capture.md
 @@ -0,0 +1,47 @@
@@ -6882,7 +7779,7 @@ index 0000000..387a9b6
 +references and metadata limits even when cffdump produces text successfully.
 diff --git a/patches/mesa/turnip-darwin-pm4-capture.patch b/patches/mesa/turnip-darwin-pm4-capture.patch
 new file mode 100644
-index 0000000..377b732
+index 0000000000000000000000000000000000000000..377b73252ad33b0b56bd42a7eecb66c5ade78c77
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-pm4-capture.patch
 @@ -0,0 +1,604 @@
@@ -7492,7 +8389,7 @@ index 0000000..377b732
 +       /* Nothing to run: the signals resolve with the last earlier submission. */
 diff --git a/patches/mesa/turnip-darwin-shader-capture.patch b/patches/mesa/turnip-darwin-shader-capture.patch
 new file mode 100644
-index 0000000..5e384d7
+index 0000000000000000000000000000000000000000..5e384d7ea2bd298e2542ffe5b6901aca3732a358
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-shader-capture.patch
 @@ -0,0 +1,489 @@
@@ -7987,7 +8884,7 @@ index 0000000..5e384d7
 + 
 diff --git a/patches/mesa/turnip-darwin-submitted-pass-profile.md b/patches/mesa/turnip-darwin-submitted-pass-profile.md
 new file mode 100644
-index 0000000..ab8159b
+index 0000000000000000000000000000000000000000..ab8159b4dbbfa137c0e97042ae2a99d415f0d31e
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-submitted-pass-profile.md
 @@ -0,0 +1,87 @@
@@ -8080,7 +8977,7 @@ index 0000000..ab8159b
 +timings. Packet and attachment aggregates are collected in both modes.
 diff --git a/patches/mesa/turnip-darwin-submitted-pass-profile.patch b/patches/mesa/turnip-darwin-submitted-pass-profile.patch
 new file mode 100644
-index 0000000..636c225
+index 0000000000000000000000000000000000000000..636c22540cae3346fff56175c53703e4bd92f638
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-submitted-pass-profile.patch
 @@ -0,0 +1,929 @@
@@ -9015,7 +9912,7 @@ index 0000000..636c225
 +                Arg(type='uint16_t', name='numberOfBins',        var='tiling->vsc.tile_count.width * tiling->vsc.tile_count.height', c_format='%u'),
 diff --git a/patches/mesa/turnip-darwin-trace-queue-accounting.patch b/patches/mesa/turnip-darwin-trace-queue-accounting.patch
 new file mode 100644
-index 0000000..b27bfd7
+index 0000000000000000000000000000000000000000..b27bfd74d9e368e63b842db09d2c03469feccd74
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-trace-queue-accounting.patch
 @@ -0,0 +1,271 @@
@@ -9292,7 +10189,7 @@ index 0000000..b27bfd7
 +    return VK_SUCCESS;
 diff --git a/patches/mesa/turnip-darwin-upstream-memory.patch b/patches/mesa/turnip-darwin-upstream-memory.patch
 new file mode 100644
-index 0000000..163db5c
+index 0000000000000000000000000000000000000000..163db5c8c571f2b03d1c7009cd46a0ce11fa111c
 --- /dev/null
 +++ b/patches/mesa/turnip-darwin-upstream-memory.patch
 @@ -0,0 +1,530 @@
@@ -9827,7 +10724,7 @@ index 0000000..163db5c
 +    device->has_sparse_prr = false;
 +    device->has_raytracing = false;
 diff --git a/patches/mesa/turnip-frame-diagnostics.patch b/patches/mesa/turnip-frame-diagnostics.patch
-index c2dd1fa..e2af190 100644
+index c2dd1facd1371d87b3024c2d48e74b50282cab47..e2af190e77494a32a4d9d0eac6bb89282a4e6f8b 100644
 --- a/patches/mesa/turnip-frame-diagnostics.patch
 +++ b/patches/mesa/turnip-frame-diagnostics.patch
 @@ -1,24 +1,183 @@
@@ -10235,7 +11132,7 @@ index c2dd1fa..e2af190 100644
 - tu_cmd_fill_buffer_addr(VkCommandBuffer commandBuffer,
 +       result = tu_cmd_record_result(cmd_buffer);
 diff --git a/patches/mesa/turnip-gmem-memory-side-swap.patch b/patches/mesa/turnip-gmem-memory-side-swap.patch
-index 79a89b3..3812486 100644
+index 79a89b358c10c16b08c576dcc63453cb031c6bd9..38124861eb0572c4436c5bfbb84cfd08d31f8312 100644
 --- a/patches/mesa/turnip-gmem-memory-side-swap.patch
 +++ b/patches/mesa/turnip-gmem-memory-side-swap.patch
 @@ -1,15 +1,28 @@
@@ -10326,7 +11223,7 @@ index 79a89b3..3812486 100644
         }
      } else {
 diff --git a/patches/mesa/turnip-gmem-mutable-swap.patch b/patches/mesa/turnip-gmem-mutable-swap.patch
-index fb1087e..5dc4338 100644
+index fb1087ed74123edfda79cf7cfc8fd89739d387f1..5dc4338a7d5842c7c7491ef68ce48ceaa419570a 100644
 --- a/patches/mesa/turnip-gmem-mutable-swap.patch
 +++ b/patches/mesa/turnip-gmem-mutable-swap.patch
 @@ -17,7 +17,7 @@ index 67f2095..c56a830 100644
@@ -11208,7 +12105,7 @@ index fb1087e..5dc4338 100644
  +++ b/src/freedreno/vulkan/tu_pipeline.h
  @@ -17,6 +17,19 @@
 diff --git a/patches/mesa/turnip-gmem-swap-trace.patch b/patches/mesa/turnip-gmem-swap-trace.patch
-index ee68c58..8ecce04 100644
+index ee68c586fc6791dffc900c0a8b270e566b75dec3..8ecce04e33d2b51f61f45f7ad76dee9ee659930e 100644
 --- a/patches/mesa/turnip-gmem-swap-trace.patch
 +++ b/patches/mesa/turnip-gmem-swap-trace.patch
 @@ -1,4 +1,5 @@
@@ -11378,7 +12275,7 @@ index ee68c58..8ecce04 100644
 - static inline void tu_frame_event(uint32_t,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0,uint64_t=0) {}
 - #endif
 diff --git a/patches/mesa/turnip-render-mode-for-attachment-memory.patch b/patches/mesa/turnip-render-mode-for-attachment-memory.patch
-index 461ae5d..97b3035 100644
+index 461ae5d5812d2f3e8f167a4bc6209b4ff7d41e38..97b3035431bdaeb4bc20331792209ef7c7d5c4bf 100644
 --- a/patches/mesa/turnip-render-mode-for-attachment-memory.patch
 +++ b/patches/mesa/turnip-render-mode-for-attachment-memory.patch
 @@ -1,48 +1,51 @@
@@ -11580,7 +12477,7 @@ index 461ae5d..97b3035 100644
 + static void tu_reset_render_pass(struct tu_cmd_buffer *cmd_buffer)
 diff --git a/patches/mesa/turnip-resource-submit-v2.patch b/patches/mesa/turnip-resource-submit-v2.patch
 new file mode 100644
-index 0000000..b27d546
+index 0000000000000000000000000000000000000000..b27d5468142cb7345ea90fc48a3cd37fe7cdf566
 --- /dev/null
 +++ b/patches/mesa/turnip-resource-submit-v2.patch
 @@ -0,0 +1,3883 @@
@@ -15468,7 +16365,7 @@ index 0000000..b27d546
 +       struct {
 +          unsigned patch_type;
 diff --git a/patches/mesa/turnip-thread-render-mode.patch b/patches/mesa/turnip-thread-render-mode.patch
-index bd1a9bb..a379965 100644
+index bd1a9bb8c8dad2e6fa1b808dc7352cadf620c81c..a379965d7c7b03a0612317a6caf5bbfc246ea174 100644
 --- a/patches/mesa/turnip-thread-render-mode.patch
 +++ b/patches/mesa/turnip-thread-render-mode.patch
 @@ -1,12 +1,13 @@
@@ -15511,7 +16408,7 @@ index bd1a9bb..a379965 100644
 -    /* can't fit attachments into gmem */
 diff --git a/patches/mesa/turnip-tile-store-allocation-error.patch b/patches/mesa/turnip-tile-store-allocation-error.patch
 new file mode 100644
-index 0000000..d97a374
+index 0000000000000000000000000000000000000000..d97a374fd0d2a1006f4d901172b0c708117bf90e
 --- /dev/null
 +++ b/patches/mesa/turnip-tile-store-allocation-error.patch
 @@ -0,0 +1,142 @@
@@ -15658,7 +16555,7 @@ index 0000000..d97a374
 +    bool has_trace_points = false;
 +    static_assert(offsetof(struct tu_cmd_buffer, vk) == 0,
 diff --git a/patches/mesa/turnip-transient-attachments-in-gmem.patch b/patches/mesa/turnip-transient-attachments-in-gmem.patch
-index 5959047..7ad97c3 100644
+index 5959047a2807eadc1980bb39019a0a714dc46459..7ad97c35c5f52bd2b5550e53959dcc9a9426edcf 100644
 --- a/patches/mesa/turnip-transient-attachments-in-gmem.patch
 +++ b/patches/mesa/turnip-transient-attachments-in-gmem.patch
 @@ -1,60 +1,48 @@
@@ -15748,7 +16645,7 @@ index 5959047..7ad97c3 100644
 -    device->has_raytracing = false;
 diff --git a/patches/mesa/turnip-unaligned-buffer-image-batch.patch b/patches/mesa/turnip-unaligned-buffer-image-batch.patch
 new file mode 100644
-index 0000000..c23b63e
+index 0000000000000000000000000000000000000000..c23b63e9e2d0c7404b59b102d122a834201dce7c
 --- /dev/null
 +++ b/patches/mesa/turnip-unaligned-buffer-image-batch.patch
 @@ -0,0 +1,241 @@
@@ -15994,7 +16891,7 @@ index 0000000..c23b63e
 + begin_end_tp('copy_image_to_buffer',
 +     toggle_name='clear_blit',
 diff --git a/patches/xnu/zzw-native-adreno-sandbox-grant.patch b/patches/xnu/zzw-native-adreno-sandbox-grant.patch
-index 85c2cef..02c5239 100644
+index 85c2cefb4d0336cb8b697d424b5cb1aa44cee0cd..02c5239ef9e555b836d2d9b5c62bfd6eddaa6e0c 100644
 --- a/patches/xnu/zzw-native-adreno-sandbox-grant.patch
 +++ b/patches/xnu/zzw-native-adreno-sandbox-grant.patch
 @@ -2,7 +2,7 @@ diff --git a/iokit/Kernel/IOUserClient.cpp b/iokit/Kernel/IOUserClient.cpp
@@ -16085,7 +16982,7 @@ index 85c2cef..02c5239 100644
   			    && gIOUCFilterCallbacks->io_filter_resolver) {
   				io_filter_policy_t filterPolicy;
 diff --git a/scripts/build-adreno-metal-bridge.py b/scripts/build-adreno-metal-bridge.py
-index c89881a..aecd54c 100644
+index c89881a357e81fa5e306268948788bdc71964e8e..aecd54c06b6bd51d227301d4190203f4e848aef4 100644
 --- a/scripts/build-adreno-metal-bridge.py
 +++ b/scripts/build-adreno-metal-bridge.py
 @@ -1,7 +1,7 @@
@@ -16270,7 +17167,7 @@ index c89881a..aecd54c 100644
      env['RUSTC_BOOTSTRAP'] = '1'
  target_dir = ROOT / 'build/m2v-target'
 diff --git a/scripts/build-adreno-metal-plugin.py b/scripts/build-adreno-metal-plugin.py
-index a593449..85348b7 100644
+index a59344904aef3fce2df0faee1ce1e0453cf46512..85348b7b803e4e13365e69968f80bc0f424ac8d8 100644
 --- a/scripts/build-adreno-metal-plugin.py
 +++ b/scripts/build-adreno-metal-plugin.py
 @@ -8,19 +8,53 @@ owner trust module (make-owner-trust-bundle.py); neither changes the original tr
@@ -16454,7 +17351,7 @@ index a593449..85348b7 100644
                  ROOT / 'drivers/AdrenoMetal/NativeAdrenoProbeDaemon.cpp', '-x', 'objective-c++', '-fobjc-arc',
                  ROOT / 'drivers/AdrenoMetal/NativeOsLogExport.mm', '-x', 'none', pm4, '-framework', 'Foundation', '-lz', '-o', daemon], check=True)
 diff --git a/scripts/build-turnip-darwin.py b/scripts/build-turnip-darwin.py
-index f477b37..e82f300 100644
+index f477b378bba1e812d792f814eeae437be023e49d..e82f3003daebd899d3739135f50f311da8edc974 100644
 --- a/scripts/build-turnip-darwin.py
 +++ b/scripts/build-turnip-darwin.py
 @@ -19,6 +19,8 @@ parser = argparse.ArgumentParser(description=__doc__)
@@ -16532,7 +17429,7 @@ index f477b37..e82f300 100644
  log = LOGS / ('mesa-tu-%s-configure.log' % args.target)
  with log.open('w') as stream:
 diff --git a/scripts/data/adreno-compiler-inputs.json b/scripts/data/adreno-compiler-inputs.json
-index 7720acd..89af1a0 100644
+index 7720acdb2e00b7e48b4f7b23ba7f9ae2a14555ac..89af1a0e3a22aa0433db225c6a5793e9e5c6b49f 100644
 --- a/scripts/data/adreno-compiler-inputs.json
 +++ b/scripts/data/adreno-compiler-inputs.json
 @@ -54,8 +54,23 @@
@@ -16560,7 +17457,7 @@ index 7720acd..89af1a0 100644
      "patches/mesa/turnip-frame-diagnostics.patch",
      "patches/mesa/turnip-transient-attachments-in-gmem.patch",
 diff --git a/scripts/data/gpu-metal-vulkan-inputs.json b/scripts/data/gpu-metal-vulkan-inputs.json
-index 895ca16..4fe86fe 100644
+index 895ca161de090a35b5c08af4ff50b8fd8950afdb..4fe86fe87bafe543ae4930bad3edce85a5932892 100644
 --- a/scripts/data/gpu-metal-vulkan-inputs.json
 +++ b/scripts/data/gpu-metal-vulkan-inputs.json
 @@ -14,11 +14,11 @@
@@ -16581,7 +17478,7 @@ index 895ca16..4fe86fe 100644
    "mesa": {
      "repository": "https://gitlab.freedesktop.org/mesa/mesa",
 diff --git a/scripts/gen-turnip-smoke-shaders.py b/scripts/gen-turnip-smoke-shaders.py
-index 2672335..3c8e6bf 100644
+index 267233591e8a56c9742d27135af46d477fbae4f8..3c8e6bfe803358eddc6f65fc139364a5529e1b63 100644
 --- a/scripts/gen-turnip-smoke-shaders.py
 +++ b/scripts/gen-turnip-smoke-shaders.py
 @@ -1,20 +1,32 @@
@@ -16627,8 +17524,106 @@ index 2672335..3c8e6bf 100644
  (OUT / 'NativeTurnipShaders.h').write_text('\n'.join(lines) + '\n')
 -print('PASS: smoke shaders compiled and validated ->', OUT / 'NativeTurnipShaders.h')
 +print('PASS: smoke shaders compiled ->', OUT / 'NativeTurnipShaders.h')
+diff --git a/scripts/linux/prepare-xnu.py b/scripts/linux/prepare-xnu.py
+index efef7a6d84b55e89c3a5a59e1f7053ae5bb1aab5..c8d2e8c1c70fdfd9960e8ab04817495be2f02204 100755
+--- a/scripts/linux/prepare-xnu.py
++++ b/scripts/linux/prepare-xnu.py
+@@ -51,6 +51,19 @@ def info(message):
+ 
+ 
+ def rewrite_sources():
++    doconf = XNU / 'SETUP/config/doconf'
++    tcsh = shutil.which('tcsh')
++    if tcsh and doconf.read_text().startswith('#!/bin/csh '):
++        doconf.write_text(doconf.read_text().replace('#!/bin/csh ', '#!' + tcsh + ' ', 1))
++    cmd = XNU / 'makedefs/MakeInc.cmd'
++    original = cmd.read_text()
++    edited = original
++    for tool in ('xcrun', 'plutil', 'codesign'):
++        resolved = shutil.which(tool)
++        if resolved and resolved not in edited:
++            edited = edited.replace('/usr/bin/' + tool, resolved)
++    if edited != original:
++        cmd.write_text(edited)
+     # bsd/kern/makesyscalls.sh writes `\(sy_call_t *\)` inside an awk string. BSD awk and gawk drop the unknown
+     # escape; Debian's default mawk keeps the backslash, and init_sysent.c does not compile. The escape is bogus
+     # either way: remove it, and any generated file that carries it.
+diff --git a/scripts/linux/setup-toolchain.py b/scripts/linux/setup-toolchain.py
+index 2bbb6edeed91d725594b8c3a498686aca5c9781d..71b3666fe037dd7a6b7c80da357ede084f1efef9 100755
+--- a/scripts/linux/setup-toolchain.py
++++ b/scripts/linux/setup-toolchain.py
+@@ -12,6 +12,8 @@ layouts that xnu's makefiles expect are under PREFIX.
+ Host dependencies come from apt, dnf, pacman, zypper, or a preconfigured environment.
+ Clang and libclang are selected through llvm-config. Libraries and build products live under PREFIX.
+ The xcrun, plutil and codesign shims are installed in /usr/bin for xnu's makefiles.
++For an unprivileged, preconfigured host pass --package-manager none --local-shims
++and a writable prefix. Add PREFIX/bin to PATH when building.
+ """
+ import argparse
+ import os
+@@ -216,7 +218,7 @@ def llvm(prefix, work, jobs, host):
+         git_checkout(src, 'https://github.com/llvm/llvm-project', LLVM_COMMIT)
+         run(['git', '-C', src, 'apply', HERE / 'llvm-xnu-builtin-type.patch'])
+         run(['cmake', '-G', 'Ninja', '-S', src / 'llvm', '-B', src / 'build',
+-             '-DLLVM_ENABLE_PROJECTS=clang', '-DLLVM_TARGETS_TO_BUILD=AArch64',
++             '-DLLVM_USE_LINKER=lld', '-DLLVM_ENABLE_PROJECTS=clang', '-DLLVM_TARGETS_TO_BUILD=AArch64',
+              '-DCMAKE_BUILD_TYPE=Release', '-DLLVM_ENABLE_ASSERTIONS=ON',
+              '-DLLVM_INCLUDE_TESTS=OFF', '-DLLVM_INCLUDE_EXAMPLES=OFF', '-DLLVM_INCLUDE_BENCHMARKS=OFF',
+              '-DCLANG_ENABLE_STATIC_ANALYZER=OFF', '-DCLANG_ENABLE_ARCMT=OFF', '-DLLVM_PARALLEL_LINK_JOBS=1',
+@@ -229,9 +231,10 @@ def llvm(prefix, work, jobs, host):
+     return clang
+ 
+ 
+-def shims(clt, xctoolchain, clang):
++def shims(clt, xctoolchain, clang, shim_dir):
+     (clt / 'bin').mkdir(parents=True, exist_ok=True)
+-    for name, directory in [(n, clt / 'bin') for n in CLT_SHIMS] + [(n, Path('/usr/bin')) for n in USR_BIN_SHIMS]:
++    shim_dir.mkdir(parents=True, exist_ok=True)
++    for name, directory in [(n, clt / 'bin') for n in CLT_SHIMS] + [(n, shim_dir) for n in USR_BIN_SHIMS]:
+         shutil.copyfile(HERE / name, directory / name)
+         (directory / name).chmod(0o755)
+     env = dict(os.environ, CROSS_CLANG=str(clang), XNU_TOOLCHAIN_BIN=f'{clt / "bin"} {xctoolchain / "bin"}')
+@@ -343,6 +346,8 @@ def main(argv=None):
+     parser = argparse.ArgumentParser(description='Install the UniXNU toolchain on a glibc Linux host.')
+     parser.add_argument('prefix', nargs='?', default=os.environ.get('UNIXNU_TOOLCHAIN', '/opt/unixnu-linux'))
+     parser.add_argument('--package-manager', choices=('auto', *PACKAGES, 'none'), default='auto')
++    parser.add_argument('--local-shims', action='store_true',
++                        help='install host shims under PREFIX/bin without changing /usr/bin')
+     parser.add_argument('--print-packages', action='store_true', help='print package commands and exit')
+     parser.add_argument('--check', action='store_true', help='check installed host tools and libraries without installing')
+     parser.add_argument('--llvm-config', help='llvm-config for the host Clang/libclang installation; or LLVM_CONFIG')
+@@ -359,8 +364,8 @@ def main(argv=None):
+     if args.jobs < 1:
+         parser.error('--jobs must be positive')
+     if not args.check:
+-        if os.geteuid():
+-            parser.error('installation requires root; use --check to inspect host dependencies')
++        if os.geteuid() and not (args.local_shims and args.package_manager == 'none'):
++            parser.error('use --local-shims --package-manager none or install as root')
+         for command in package_commands(package_manager(args.package_manager)):
+             run(command, env=dict(os.environ, DEBIAN_FRONTEND='noninteractive'))
+     host = host_tools(args.llvm_config)
+@@ -368,6 +373,9 @@ def main(argv=None):
+         print(f'host dependencies ready: {host.cc}, {host.config}')
+         return
+     prefix = Path(args.prefix).expanduser().resolve()
++    shim_dir = prefix / 'bin' if args.local_shims else Path('/usr/bin')
++    if args.local_shims:
++        os.environ['PATH'] = str(shim_dir) + os.pathsep + os.environ['PATH']
+     clt, xctoolchain = prefix / 'CommandLineTools/usr', prefix / 'XcodeDefault.xctoolchain/usr'
+     include = clt.parent / 'SDKs/MacOSX.sdk/usr/include'
+     jobs = args.jobs
+@@ -376,7 +384,7 @@ def main(argv=None):
+     with tempfile.TemporaryDirectory(prefix='unixnu-toolchain-', dir=os.environ.get('TMPDIR', '/var/tmp')) as tmp:
+         work = Path(tmp)
+         clang = llvm(prefix, work, jobs, host)
+-        shims(clt, xctoolchain, clang)
++        shims(clt, xctoolchain, clang, shim_dir)
+         cctools(clt, include, work, jobs, host)
+         mig(clt, include, work, host)
+         iig(xctoolchain, work, host)
 diff --git a/scripts/porting-record.py b/scripts/porting-record.py
-index 18bb5ee..5daa018 100644
+index 18bb5eedf19a2d19232d0f8202baac532e61e3e6..5daa0189e9807f713e7d0e2d1fccccf3b0a667c0 100644
 --- a/scripts/porting-record.py
 +++ b/scripts/porting-record.py
 @@ -4,6 +4,7 @@ import argparse
@@ -16714,7 +17709,7 @@ index 18bb5ee..5daa018 100644
              site(args.local)
      except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
 diff --git a/scripts/save-turnip-darwin-patch.py b/scripts/save-turnip-darwin-patch.py
-index 4937c6b..804400f 100644
+index 4937c6bf94e9f92d74d26939e8fa1593f202cb4a..804400f494d7507623c5faa217bbeac4b46567b3 100644
 --- a/scripts/save-turnip-darwin-patch.py
 +++ b/scripts/save-turnip-darwin-patch.py
 @@ -1,11 +1,11 @@
@@ -16776,7 +17771,7 @@ index 4937c6b..804400f 100644
      shutil.rmtree(tmp)
  print('wrote', OUT.relative_to(ROOT), len(OUT.read_text().splitlines()), 'lines')
 diff --git a/scripts/unixnu/components.py b/scripts/unixnu/components.py
-index 6d17038..fa99309 100644
+index 6d170389aee94c31bd8e887e140c017b77341109..fa99309808ac7a044df1277ac07a7b166acb59e0 100644
 --- a/scripts/unixnu/components.py
 +++ b/scripts/unixnu/components.py
 @@ -7,13 +7,25 @@ from .util import Error, git
@@ -16812,7 +17807,7 @@ index 6d17038..fa99309 100644
  
  
 diff --git a/scripts/unixnu/config.py b/scripts/unixnu/config.py
-index 296c117..4a4affc 100644
+index 296c11774becb17600b2db9475fd325c71da35e4..4a4affc94a6182226374d4178f1a7a9351100372 100644
 --- a/scripts/unixnu/config.py
 +++ b/scripts/unixnu/config.py
 @@ -157,6 +157,8 @@ class Context:
@@ -16825,7 +17820,7 @@ index 296c117..4a4affc 100644
                  raise Error('schema_version = 2 needs [kernel] defconfig or a selected defconfig')
              self.config_name = selected
 diff --git a/scripts/unixnu/devicetree.py b/scripts/unixnu/devicetree.py
-index bbb1fe6..760739c 100644
+index bbb1fe64409847d0fdbfc90cc518e23260a2fa28..760739c6ac9dd9f09d9def159ebba95a8fc9d0f9 100644
 --- a/scripts/unixnu/devicetree.py
 +++ b/scripts/unixnu/devicetree.py
 @@ -203,7 +203,19 @@ def arm_io_window(hardware):
@@ -16931,7 +17926,7 @@ index bbb1fe6..760739c 100644
      if not cpu_nodes:
          raise Error('Hardware DTS requires an enabled boot CPU')
 diff --git a/scripts/unixnu/feeds.py b/scripts/unixnu/feeds.py
-index a20e9fe..1737b07 100644
+index a20e9fe14f29788655a45afff12c1cebeafccf77..1737b0746adf9046488f5d14cf85a68a409cb868 100644
 --- a/scripts/unixnu/feeds.py
 +++ b/scripts/unixnu/feeds.py
 @@ -191,6 +191,10 @@ def resolve(ctx):
@@ -16946,7 +17941,7 @@ index a20e9fe..1737b07 100644
      # 7: git sources
      for (kind, name), entry in sources.items():
 diff --git a/scripts/unixnu/ipsw.py b/scripts/unixnu/ipsw.py
-index 527cd55..44defe3 100644
+index 527cd55425ccdb385781fbc60574306003333491..44defe3c74818ec641456d9ab9af851abfeb1c78 100644
 --- a/scripts/unixnu/ipsw.py
 +++ b/scripts/unixnu/ipsw.py
 @@ -10,6 +10,7 @@ chip_id, board_id, and the components the steps use.
@@ -17053,9 +18048,18 @@ index 527cd55..44defe3 100644
          raise Error(f'the kernelcache of this IPSW does not match the pin of board.toml (sha256 {pin})')
      return out
 diff --git a/scripts/unixnu/kernel.py b/scripts/unixnu/kernel.py
-index ac2723c..983b0f8 100644
+index ac2723c0be2e5543c25a1e3d2a7e302430ef3442..7af81a3b3fcd63979b14f9ef2d0bba6cafa08efa 100644
 --- a/scripts/unixnu/kernel.py
 +++ b/scripts/unixnu/kernel.py
+@@ -88,7 +88,7 @@ def linux_env(ctx):
+     toolchain = Path(os.environ.get('UNIXNU_TOOLCHAIN', '/opt/unixnu-linux'))
+     clt, xctoolchain = toolchain / 'CommandLineTools/usr', toolchain / 'XcodeDefault.xctoolchain/usr'
+     for path in (toolchain / 'llvm/bin/clang', clt / 'bin/ld', clt / 'bin/xnu-host-cc', clt / 'libexec/migcom',
+-                 xctoolchain / 'bin/iig', Path('/usr/bin/xcrun'), toolchain / 'bin/lzfse'):
++                 xctoolchain / 'bin/iig', Path(shutil.which('xcrun') or '/usr/bin/xcrun'), toolchain / 'bin/lzfse'):
+         if not path.exists():
+             raise Error(f'{path} missing; run "sudo scripts/linux/setup-toolchain.py {toolchain}"')
+     fakeroot = ctx.tree / '.cache/fakeroot'
 @@ -190,20 +190,31 @@ def build(ctx, modules):
          env['UNIXNU_GENERATED_DIR'] = str(generated)
      env['JOBS'] = str(ctx.jobs)
@@ -17123,7 +18127,7 @@ index ac2723c..983b0f8 100644
 +        log(f'kernel: {output} ({output.stat().st_size} bytes)')
      return output
 diff --git a/scripts/unixnu/patches.py b/scripts/unixnu/patches.py
-index 823ec4b..a19f6c0 100644
+index 823ec4b8c6ff0106d0e87f5856ae578927bfdf43..a19f6c0d6275abb80f4a0466c756600438452408 100644
 --- a/scripts/unixnu/patches.py
 +++ b/scripts/unixnu/patches.py
 @@ -1,7 +1,9 @@
@@ -17188,7 +18192,7 @@ index 823ec4b..a19f6c0 100644
 +    (cache / 'xnu-patches.list').write_text(patch_list.read_text())
      return patch_list
 diff --git a/scripts/unixnu/payload.py b/scripts/unixnu/payload.py
-index 0774c8e..aaa027d 100644
+index 0774c8e68ab758e4e7b96c18b91d5fe79d425973..aaa027d96eb600b3c48b5cbb54e8db1518ef5397 100644
 --- a/scripts/unixnu/payload.py
 +++ b/scripts/unixnu/payload.py
 @@ -53,12 +53,60 @@ def check_data_input(ctx, data):
@@ -17362,7 +18366,7 @@ index 0774c8e..aaa027d 100644
      shutil.rmtree(stage)
      log(f'payload: {image} ({image.stat().st_size >> 20} MiB)')
 diff --git a/scripts/unixnu/profiles.py b/scripts/unixnu/profiles.py
-index 3ca8c9b..3862283 100644
+index 3ca8c9bf69344e74edfb2aa73d6f3f70d827d75d..386228374ad7ba1e1f8e5d52f080164220201de3 100644
 --- a/scripts/unixnu/profiles.py
 +++ b/scripts/unixnu/profiles.py
 @@ -1,9 +1,10 @@
@@ -17394,7 +18398,7 @@ index 3ca8c9b..3862283 100644
  
  
 diff --git a/scripts/unixnu/userdata.py b/scripts/unixnu/userdata.py
-index 9a4f34a..cb16a35 100644
+index 9a4f34a5ad46bc1e482acc34e85e7e3dd86f9c47..cb16a359188c9ccd2580776de8183cd1f963082d 100644
 --- a/scripts/unixnu/userdata.py
 +++ b/scripts/unixnu/userdata.py
 @@ -23,6 +23,7 @@ decoded by udif.py on other hosts. Nothing is flashed: the report prints the fas
