@@ -144,9 +144,16 @@ def collect(args, output, control):
                             if port is None:
                                 reply = {"ok": False, "error": "T733 CDC is disconnected"}
                             else:
-                                port.write((command + "\n").encode("ascii"))
-                                record("command", command=command)
-                                reply = {"ok": True, "sent": command, "response_file": str(raw_path)}
+                                # The device keeps an unfinished CDC line across a host open.
+                                # Give the first explicit passive ping a clean line boundary.
+                                prefix = "\n" if passive_first and command == "ping" else ""
+                                message = (prefix + command + "\n").encode("ascii")
+                                if port.write(message) != len(message):
+                                    raise OSError("Incomplete serial command")
+                                passive_first = False
+                                record("command", command=command, file=raw_path.name, offset=received)
+                                reply = {"ok": True, "sent": command, "response_file": str(raw_path),
+                                         "offset": received}
                         else:
                             reply = {"ok": False, "error": "unknown command"}
                         client.sendall((json.dumps(reply) + "\n").encode("utf-8"))
@@ -172,8 +179,10 @@ def collect(args, output, control):
                         raw_path = output / f"t733-{stamp}.raw"
                         raw = raw_path.open("xb", buffering=0)
                         received = 0
+                        passive_first = args.passive_connect
                         record("connected", port=candidate.device, file=str(raw_path), serial=SERIAL)
-                        port.write(b"status\n")
+                        if not args.passive_connect:
+                            port.write(b"status\n")
                         if args.replay_on_connect:
                             port.write(b"replay\n")
                     except (OSError, serial.SerialException) as error:
@@ -215,7 +224,9 @@ def main():
     parser.add_argument("--after-thread", type=int,
                         help="Continue the selected task after the preceding TASK_PAGE next thread ID")
     parser.add_argument("--echo", action="store_true", help="Also write raw received bytes to stdout")
-    parser.add_argument("--replay-on-connect", action="store_true", help="Replay retained RAM after every connection")
+    connect = parser.add_mutually_exclusive_group()
+    connect.add_argument("--replay-on-connect", action="store_true", help="Replay retained RAM after every connection")
+    connect.add_argument("--passive-connect", action="store_true", help="Send no automatic commands on connection")
     args = parser.parse_args()
     if args.process is not None:
         if args.command != "tasks" or not is_device_command("tasks " + args.process):

@@ -8,6 +8,7 @@ constructors run when their original families have loaded during kernel startup.
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -151,11 +152,13 @@ def main():
         sources / "drivers/NativeMobileDisplay/NativeDpuScanout.cpp",
         sources / "drivers/NativeMobileDisplay/NativeDpuSurface.cpp",
         sources / "drivers/NativeMobileDisplay/NativeDpuInterrupt.cpp",
-        sources / "drivers/NativeKeyStoreEvents/NativeKeyStoreEvents.cpp",
+        sources / "drivers/AppleKeyStoreState/NativeKeyStoreEvents.cpp",
         package / "T733Display/DisplayRegistration.cpp",
         package / "T733Display/DisplayInterruptResources.cpp",
         package / "T733Display/KeyStoreRegistration.cpp",
     ]
+    source_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+                     for path in components}
     objects = []
     for source in components:
         obj = output / (source.stem + ".o")
@@ -250,7 +253,9 @@ def main():
         "bindings": {name: hex(address) for name, address in bindings.items()},
         "virtual_entries": 358, "framebuffer_width": 1600, "framebuffer_height": 2560,
         "backlight_base_extent": 0x370, "backlight_virtual_entries": 169,
-        "hashes_recorded": False,
+        "hashes_recorded": True,
+        "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "source_sha256": source_hashes,
     }, indent=2) + "\n")
     print(archive)
 

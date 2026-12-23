@@ -85,7 +85,7 @@ def main():
     output = tree / "build/t733-touch-input"
     output.mkdir(parents=True, exist_ok=True)
     firmware = (args.firmware or tree /
-                ".cache/firmware/vendor/T733ZCS9DYE1/vendor/firmware/tsp_focaltech/ft8203_gts7xllite.bin").resolve()
+                ".cache/firmware/vendor/T733XXS9DYF1/vendor/firmware/tsp_focaltech/ft8203_gts7xllite.bin").resolve()
     if not firmware.is_file():
         raise SystemExit("FT8203 firmware is missing: " + str(firmware))
 

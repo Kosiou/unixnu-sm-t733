@@ -79,6 +79,8 @@ def main():
     recipe = tree / "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json"
     record = json.loads(recipe.read_text().strip().rstrip(","))
     source = sources / "drivers" / args.component / (args.component + ".cpp")
+    if args.component == "NativeAES" and not source.is_file():
+        source = sources / "drivers" / "SoftwareAES" / "NativeAES.cpp"
     obj = output / (args.component + ".o")
 
     command = []

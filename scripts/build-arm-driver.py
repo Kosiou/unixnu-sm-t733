@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build ARM kernel driver archives with the XNU IOKit compiler arguments."""
 import argparse
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -42,6 +43,20 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     destination = output / (args.component + '.o')
 
+    if args.component == 'NativeUfs' and os.getenv('T733_OFFLINE_BINDINGS') == '1':
+        if args.verified_block or args.owner_root:
+            raise ValueError('Offline bindings only')
+        # Neither the RAM disk nor the boot logger is linked into the bindings kernel.
+        header = (source.parent / 'PowerLifecycle.h').read_text()
+        for name in ('native_ram_block_shutdown', 'native_boot_log_shutdown'):
+            check = f'&{name} && !{name} ()'
+            if header.count(check) != 1:
+                raise ValueError(name)
+            header = header.replace(check, 'false')
+        (output / 'PowerLifecycle.h').write_text(header)
+        (output / source.name).write_text(source.read_text())
+        source = output / source.name
+
     arguments = record['arguments']
     command = []
     index = 0
@@ -65,6 +80,8 @@ def main():
         '-I', str(tree / '.cache/xnu-work/osfmk'),
     ])
     if args.component == 'NativeUfs':
+        if os.getenv('T733_OFFLINE_BINDINGS') == '1':
+            command.extend(['-I', str(tree / 'drivers/NativeUfs')])
         command.extend(['-I', str(tree / 'build/storage-abi/include')])
         if args.verified_block:
             command.extend([

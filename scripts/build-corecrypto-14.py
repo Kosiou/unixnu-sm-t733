@@ -35,8 +35,13 @@ if subprocess.check_output(['git', '-C', SOURCE, 'rev-parse', 'HEAD'], text=True
 if subprocess.check_output(['git', '-C', SOURCE, 'status', '--porcelain'], text=True):
     raise SystemExit('The crypto reference must stay immutable')
 OUT.mkdir(parents=True, exist_ok=True)
-subprocess.run(['plutil', '-convert', 'json', '-o', OUT / 'project.json',
-                SOURCE / 'corecrypto.xcodeproj/project.pbxproj'], check=True)
+import platform
+import pbxproj
+if platform.system() == 'Darwin':
+    subprocess.run(['plutil', '-convert', 'json', '-o', OUT / 'project.json',
+                    SOURCE / 'corecrypto.xcodeproj/project.pbxproj'], check=True)
+else:
+    (OUT / 'project.json').write_text(json.dumps(pbxproj.load(SOURCE / 'corecrypto.xcodeproj/project.pbxproj')))
 project = json.loads((OUT / 'project.json').read_text())
 objects = project['objects']
 parents = {child: key for key, value in objects.items() for child in value.get('children', [])}

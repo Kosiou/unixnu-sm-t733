@@ -121,7 +121,11 @@ def main():
 
     def resolved_output(name, output=out, platform=False):
         log = unixnu(name, ["status", "--json"], output, platform)
-        return Path(json.loads(log.read_text())["output"])
+        # The Linux CLI prints a host compatibility notice on stderr.
+        lines = log.read_text().splitlines(keepends=True)
+        if lines and lines[0].startswith("unixnu: on Linux the kernel step "):
+            lines = lines[1:]
+        return Path(json.loads("".join(lines))["output"])
 
     cache = inputs / "kernelcache.decompressed"
     if not cache.is_file():

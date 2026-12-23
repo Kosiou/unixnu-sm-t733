@@ -97,7 +97,7 @@ def main():
             objects.append(obj)
     objects.append(accelerator_bindings(tree, output, layout, builder))
 
-    vendor = tree / ".cache/firmware/vendor/T733ZCS9DYE1"
+    vendor = tree / ".cache/firmware/vendor/T733XXS9DYF1"
     firmware = [
         ("native_adreno_firmware_image", vendor / "vendor/firmware/a660_gmu.bin"),
         ("native_adreno_sqe_firmware_image", vendor / "vendor/firmware/a660_sqe.fw"),
