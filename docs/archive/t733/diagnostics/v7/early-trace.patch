@@ -1,0 +1,64 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -530,6 +530,16 @@
+ 	native_iogpu_probe_checkpoint();
+ }
+ 
++static int t733_early_trace;
++static void
++t733_trace_step(const char *stage)
++{
++	if (t733_early_trace == 1) {
++		printf("T733 trace: %s\n", stage);
++		(void)tsleep(&t733_early_trace, PWAIT, "displaytrace", hz / 3 + 1);
++	}
++}
++
+ volatile int native_mobile_graphics_load_status = -1;
+ 
+ __attribute__((noinline)) void
+@@ -547,12 +557,17 @@
+ 	}
+ 	native_mobile_graphics_load_status = OSKextLoadKextWithIdentifier("com.apple.iokit.IOMobileGraphicsFamily");
+ 	native_mobile_graphics_probe_checkpoint();
++	if (t733_early_trace == 1) {
++		printf("T733 trace: graphics load status=%d\n", native_mobile_graphics_load_status);
++	}
+ #if defined(XNU_NATIVE_LEGACY_DISPLAY) && XNU_NATIVE_LEGACY_DISPLAY
+ 	int legacy_register = 0;
+ 	if (native_mobile_graphics_load_status == 0 &&
+ 	    PE_parse_boot_argn("offline-legacy-register", &legacy_register, sizeof(legacy_register)) && legacy_register) {
+ 		extern void native_legacy_display_probe(void);
++		t733_trace_step("before register");
+ 		native_legacy_display_probe();
++		t733_trace_step("after register");
+ 	}
+ #endif
+ 	int client_probe = 0;
+@@ -793,7 +808,16 @@
+ 	vfsinit();
+ #if DEVELOPMENT || DEBUG
+ 	native_apfs_load_probe();
++#if XNU_NATIVE_USB_DEBUG
++	if (PE_parse_boot_argn("t733-early-trace", &t733_early_trace, sizeof(t733_early_trace)) && t733_early_trace == 1) {
++		extern void native_usb_debug_start(void);
++		native_usb_debug_start();
++		(void)tsleep(&t733_early_trace, PWAIT, "displaytrace", 4 * hz);
++		t733_trace_step("USB before graphics");
++	}
++#endif
+ 	native_mobile_graphics_load_probe();
++	t733_trace_step("graphics probe returned");
+ 	native_iogpu_load_probe();
+ #if defined(XNU_ADRENO_FIRMWARE_PROBE) && XNU_ADRENO_FIRMWARE_PROBE
+ 	extern void native_adreno_firmware_probe(void);
+@@ -1312,7 +1336,9 @@
+ 	 * The default-off framebuffer instrument may start only after publication.
+ 	 */
+ 	extern void native_legacy_display_late_probe(void);
++	t733_trace_step("before late display");
+ 	native_legacy_display_late_probe();
++	t733_trace_step("after late display");
+ #endif
+ 	return result;
+ }

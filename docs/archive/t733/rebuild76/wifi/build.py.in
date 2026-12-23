@@ -1,0 +1,37 @@
+"""Build only the opt-in probe against an existing 76b kernel tree, without repackaging."""
+import json
+from pathlib import Path
+import runpy
+import subprocess as sp
+import tempfile
+from board import report
+
+here = Path(__file__).resolve().parent
+device = here.parents[1] / 'device'
+tree, = (device / 'build/rebuild76').glob('*/*/gts7fewifi/tree')
+recipes = tree / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
+compile_source = runpy.run_path(str(device / 'scripts/build-battery.py'))['compile_source']
+reg = report()['reservations']['smem_mem']
+assert (int(reg['base'], 16), int(reg['size'], 16)) == (0x80900000, 2 << 20)
+inputs = {'.cpp': 'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json', '.c': 'bsd/DEVELOPMENT/bsd_init.o.json'}
+records = {k: json.loads((recipes / path).read_text().strip().rstrip(',')) for k, path in inputs.items()}
+with tempfile.TemporaryDirectory(dir=here) as directory:
+    tmp = Path(directory)
+    objs = []
+    for name in ['Smem.cpp', 'WpssPeer.cpp', 'WpssProbe.cpp', 'WpssStartup.c']:
+        src = here / name
+        obj = tmp / (src.stem + '.o')
+        compile_source(records[src.suffix], src, obj, [here, tree / '.cache/xnu-work/osfmk'], tmp)
+        objs.append(obj)
+    out = tmp / 'libT733WpssProbe.a'
+    sp.run(['llvm-ar', 'rcs', out, *objs], check=True)
+    def symbols(path, flags):
+        lines = sp.check_output(['llvm-nm', flags, path], text=True).splitlines()
+        return {line.split()[-1] for line in lines if line and not line.endswith(':')}
+    imports = symbols(out,'-u') - symbols(out,'-gU')
+    available = symbols(tree.parent/'kernel/kernel.macho','-U')
+    missing = sorted(imports - available)
+    if missing:
+        raise SystemExit(f'Unresolved in 76b: {missing}')
+    print(f'PASS 76b archive with {len(objs)} objects, {len(imports)} kernel imports present')
+    out.replace(here / out.name)

@@ -1,0 +1,184 @@
+"""Offline 76b kernel link replay. No kernel packaging or device access."""
+import json, os, shlex, subprocess as sp, tempfile, sys, runpy, struct
+from pathlib import Path
+from radio_versions import BRIDGE
+from types import SimpleNamespace
+if not __debug__:raise SystemExit("requires assertions")
+os.umask(0o077)
+here=Path(__file__).resolve().parent
+root=here.parents[1]
+sys.path.insert(0,str(root/'core/scripts'))
+from unixnu.kernel import linux_env
+cfg=runpy.run_path(str(here/'build-ath11k.py'))
+base=root/'device/build'
+tree,=(base/'wpss21').glob('*/*/*/tree')
+obj=tree/'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
+original=obj/'mach.development.bcm2837.unstripped.noctf'
+ar,=obj.glob('*.link/*.linkarchives')
+archives=shlex.split(ar.read_text())
+flags=shlex.split((obj/'.LDFLAGS').read_text().rstrip('\0\n'))
+assert flags[0]==str(root/'toolchain/CommandLineTools/usr/bin/clang++') and flags[-1].endswith('/libcc_kext.a')
+env=os.environ.copy()
+env['RC_ProjectSourceVersion']='10063.141.1'
+env.update(linux_env(SimpleNamespace(tree=tree)))
+probe='-Wl,-force_load,'+str(here/'libT733Rsc21.a')
+assert archives.count(probe)==1
+driver=here/'ath11k-host/ath11k.o'
+cfg['checked'](here/'ath11k-t733.patch',(driver.parent/'source.patch.sha256').read_text().strip())
+sp.run(['sha256sum','--check','SHA256SUMS'],cwd=driver.parent,check=True)
+def segments(path):
+    with path.open('rb') as f:
+        magic,arch,sub,kind,count,length,_,_=struct.unpack('<8I',f.read(32))
+        assert magic==0xfeedfacf and arch==0x100000c and kind==2
+        data=f.read(length)
+    pos=0
+    segments={}
+    for i in range(count):
+        cmd,size=struct.unpack_from('<II',data,pos)
+        if cmd==25:
+            name,vm,vmSize,off,n,maxprot,prot,sects,flags=struct.unpack_from('<16s4Q4I',data,pos+8)
+            name=name.rstrip(b'\0').decode()
+            assert name not in segments and n<=vmSize and off+n<=path.stat().st_size
+            segments[name]=(vm,vmSize,n,maxprot,prot,sects)
+        pos+=size
+    assert pos==length
+    return segments
+out=base/'ath11k-linkcheck'
+out.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(dir=out) as tmp:
+    from radio_build import archives as radio_archives
+    def reserved_owners(libs):
+        from reserve_context import storage
+        work=Path(tmp)/'reservations'
+        work.mkdir()
+        for module,archive,name,recipe in (
+            ('native-ufs','libNativeUfs.a','NativeUfs','compile-command.json'),
+            ('t733-battery','libT733Battery.a','T733Tlmm','T733Tlmm.command.json')):
+            source=tree/'build'/module
+            origin=source/archive
+            cmds=json.loads((source/recipe).read_text())
+            path,=(Path(x) for x in cmds if x.endswith('.cpp'))
+            output=source/(name+'.o')
+            assert path.stem==name and cmds[cmds.index('-o')+1]==str(output)
+            assert cmds.count(str(path))==cmds.count(str(output))==1
+            staged=work/path.name
+            if name=='NativeUfs':
+                header=path.with_name('SmmuTakeover.h')
+                assert header.read_bytes()==(root/'device/drivers/NativeUfs'/header.name).read_bytes()
+                (work/header.name).write_text(storage(header.read_text()))
+                assert '#include "SmmuTakeover.h"' in path.read_text()
+                staged.write_bytes(path.read_bytes())
+            else:
+                assert path.read_bytes()==(root/'device/package/T733Tlmm.cpp').read_bytes()
+                staged.write_bytes(path.read_bytes()+b'\n'+(here/'CableInputs.inc').read_bytes())
+            objfile=work/output.name
+            cmds[cmds.index(str(path))]=str(staged)
+            cmds[cmds.index(str(output))]=str(objfile)
+            cmds+=['-I',str(path.parent),'-I',str(here)]
+            cwd=json.loads((obj/'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json').read_text().strip().rstrip(','))['directory']
+            sp.run(cmds,cwd=cwd,check=True,env=env)
+            if name=='NativeUfs':
+                assert b'WLAN reservation' in objfile.read_bytes()
+            else:
+                assert '_t733_cable_inputs' in cfg['symbols'](objfile,'-U')
+            new=work/archive
+            new.write_bytes(origin.read_bytes())
+            sp.run(['llvm-ar','rs',new,objfile],cwd=work,check=True)
+            assert sp.check_output(['llvm-ar','t',new])==sp.check_output(['llvm-ar','t',origin])
+            key='-Wl,-force_load,'+str(origin)
+            assert libs.count(key)==1
+            libs[libs.index(key)]='-Wl,-force_load,'+str(new)
+        return libs
+    def gated_usb(profile):
+        # Only offline variants recompile USB. Use the private existing
+        # include directory for the key. Never copy it into a source tree.
+        recipe=obj/'bsd/DEVELOPMENT/native_usb_debug.o.json'
+        record=json.loads(recipe.read_text().strip().rstrip(','))
+        src=Path(record['file'])
+        assert src==tree/'.cache/xnu-work/bsd/dev/native_usb_debug.c'
+        from usb_audit import instrument
+        work=Path(tmp)/('usb-'+profile)
+        work.mkdir()
+        staged=work/src.name
+        if profile=='survey':
+            staged.write_text(instrument(src.read_text()))
+        else:
+            assert profile=='wireless'
+            from reserve_context import assembled_usb
+            from radio_build import usb_sources
+            from radio_versions import CURRENT
+            prepared,ring=usb_sources(CURRENT)
+            staged.write_text(assembled_usb(prepared))
+        (work/'Return.h').write_bytes((here.parent/'usb-return02/Return.h').read_bytes())
+        new=staged.with_suffix('.o')
+        compile_source=runpy.run_path(str(root/'device/scripts/build-battery.py'))['compile_source']
+        compile_source(record,staged,new,[here,src.parent],work)
+        assert ('_t733_radio_request' in cfg['symbols'](new,'-u'))==(profile=='wireless')
+        assert ('_t733_wlan_run' in cfg['symbols'](new,'-u'))==(profile=='wireless')
+        files=(obj/'link.filelist').read_text().splitlines()
+        old=str(recipe.with_suffix(''))
+        assert files.count(old)==1
+        files[files.index(old)]=str(new)
+        if profile=='wireless':
+            log_recipe=recipe.with_name('native_usb_log.o.json')
+            log_record=json.loads(log_recipe.read_text().strip().rstrip(','))
+            log_source=work/'native_usb_log.c'
+            log_source.write_bytes(ring)
+            log_obj=log_source.with_suffix('.o')
+            compile_source(log_record,log_source,log_obj,[src.parent],work)
+            old_log=str(log_recipe.with_suffix(''))
+            assert files.count(old_log)==1
+            files[files.index(old_log)]=str(log_obj)
+        result=work/'usb.filelist'
+        result.write_text(''.join(f+'\n' for f in files))
+        return result
+    def link(name,libs):
+        result=Path(tmp)/name/original.name
+        result.parent.mkdir()
+        cmd=flags[:-1]+['-filelist',str(obj/'link.filelist' if name=='reference' else gated_usb(name))]
+        cmd+=[str(obj/(n+'.o')) for n in ('lastkerneldataconst','lastkernelconstructor','nonlto','version')]
+        cmd+=['-o',str(result),flags[-1],*libs]
+        with (out/(name+'.log')).open('w') as log:
+            if sp.run(cmd,cwd=tmp,env=env,stdout=log,stderr=sp.STDOUT).returncode:
+                raise SystemExit('Link failed, inspect '+str(out/(name+'.log')))
+        return result
+    reference=link('reference',archives)
+    assert segments(reference)==segments(original)
+    assert cfg['digest'](reference)==cfg['digest'](original), 'WPSS21 replay mismatch'
+    print('PASS WPSS21 link replay byte for byte')
+    idx=archives.index(probe)
+    survey=link('survey',archives[:idx]+archives[idx+1:])
+    survey_symbols=cfg['symbols'](survey,'-U')
+    assert not cfg['symbols'](survey,'-u')
+    assert '_t733_return_commit' in survey_symbols
+    assert not {'_t733_radio_request','_wpss_stock','_t733_wpss_start','_t733_test_qmi','_lx_start'}&survey_symbols
+    assert b'T733 WPSS22 usb-routes=%d' in survey.read_bytes()
+    print('PASS USB route observer link without antenna probe, QMI, radio firmware or ath11k')
+    test=link('wireless',reserved_owners(archives[:idx]+radio_archives(Path(tmp))+archives[idx+1:]))
+    symbols=cfg['symbols'](test,'-U')
+    assert not cfg['symbols'](test,'-u')
+    assert {'_t733_cable_inputs','_t733_wlan_take_window','_t733_wlan_run',
+            '_t733_registry_address','_t733_wlan_runtime_open'}<=symbols
+    assert any('8runBoard' in s for s in symbols)
+    assert {'_wpss_stock','_wpss_regdb','_wpss_bdf'}<=symbols
+    assert '_t733_wpss_start' not in symbols
+    print('PASS Samsung firmware and board lifecycle, no probe startup')
+    required=set((base/BRIDGE/'private-kernel.txt').read_text().split())
+    required.update(['_lx_os_regs_begin','_lx_os_regs_end','_t733_radio_request','_t733_radio_claim','_t733_radio_finish','_t733_return_commit',
+                     '_lx_start','_lx_stop','_t733_scan_passive','_t733_driver_start','_t733_net_stop',
+                     '_t733_apple_ioctl','_t733_registry_start','_t733_registry_publish','_t733_registry_stop',
+                     '_t733_registry_identity','_t733_net_confirm_link','_lx_os_join_channel_allowed','_t733_station_snapshot','_t733_join_reported','_t733_leave_local','_lx_os_wlfw_quiesce'])
+    assert required<=symbols,required-symbols
+    a,b=segments(reference),segments(test)
+    assert list(a)==list(b)
+    def sections(path):
+        return set(row.split()[1] for row in sp.check_output(['llvm-objdump','--section-headers',path],
+                    text=True).splitlines() if row.split() and row.split()[0].isdigit())
+    added=sections(test)-sections(reference)
+    assert added=={'__ustring'} and not sections(reference)-sections(test)
+    print('Added sections:',sorted(added))
+    for key,entry in b.items():
+        assert a[key][3:5]==entry[3:5]
+        if a[key][1]!=entry[1] or a[key][5]!=entry[5]:
+            print(key,'delta bytes',entry[1]-a[key][1],'delta sections',entry[5]-a[key][5])
+    print('PASS arm64 kernel link, no undefined symbols. File size delta',test.stat().st_size-reference.stat().st_size)

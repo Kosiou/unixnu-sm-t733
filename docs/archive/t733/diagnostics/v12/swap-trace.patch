@@ -1,0 +1,74 @@
+--- a/drivers/NativeMobileDisplay/NativeLegacyDisplay.cpp
++++ b/drivers/NativeMobileDisplay/NativeLegacyDisplay.cpp
+@@ -1484,6 +1484,7 @@
+         if(!vsyncWanted()){native_legacy_vsync_observed(2,vsyncHz);return;}
+         const uint64_t now=mach_absolute_time();
+         native_legacy_vsync_notify(this,now,mach_continuous_time(),vsyncInterval);
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: vsync tick\n"); }
+         native_legacy_vsync_observed(1,vsyncHz);
+         vsyncNext+=vsyncInterval;
+         if (vsyncNext <= now) {
+@@ -1740,6 +1741,7 @@
+     // previous frame until the user touched it again). A retirement inside a kick only asks the running kick to loop.
+     bool kicking=false,rekick=false;
+     void kickSwapQueue() override {
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: kick\n"); }
+ #if defined(NATIVE_T733_FIRMWARE_DISPLAY) && NATIVE_T733_FIRMWARE_DISPLAY
+         IOWorkLoop *loop = getWorkLoop();
+         if (!loop) {
+@@ -1754,6 +1756,7 @@
+ #endif
+     }
+     void kickSwapQueueGated() {
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: gated kick\n"); }
+         armVsync();
+         if(kicking){rekick=true;return;}
+         kicking=true;
+@@ -1771,8 +1774,10 @@
+         }
+ #endif
+         unsigned enabled=0;PE_parse_boot_argn("offline-legacy-transfer",&enabled,sizeof(enabled));
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: gate enable=%u busy=%d pm=%d mapped=%d main=%d\n", enabled, !!transferred, !!logicalPM, !!bootMapping, !!primary); }
+         if(enabled!=1 || transferred || !logicalPM || !bootMapping || !primary)return;
+         const OriginalLegacySwapRequest *request=pendingSwapRequest();
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: pending=%d\n", !!request); }
+         if(!request || !isValidated(request))return;
+         // The family owns this pending request until presentation completes.
+         // DPU submission transfers its active surface read fence before the
+@@ -1831,10 +1836,12 @@
+         }
+ #if defined(NATIVE_T733_FIRMWARE_DISPLAY) && NATIVE_T733_FIRMWARE_DISPLAY
+         if (!layerZeroFenceActive(request)) {
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: layer fence inactive\n"); }
+             return;
+         }
+         uint32_t producerFence = 0;
+         if (!waitSurfaceProducer(request, memory, &producerFence)) {
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: producer wait failed\n"); }
+             return;
+         }
+ #endif
+@@ -2079,6 +2086,7 @@
+         return kIOReturnSuccess;
+     }
+     bool validateSwap(const OriginalLegacySwapRequest *request) override {
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: validate\n"); }
+ #if defined(NATIVE_T733_FIRMWARE_DISPLAY) && NATIVE_T733_FIRMWARE_DISPLAY
+         IOWorkLoop *loop = getWorkLoop();
+         if (!loop) {
+@@ -2099,6 +2107,7 @@
+ #endif
+     }
+     bool validateSwapGated(const OriginalLegacySwapRequest *request) {
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: gated validate\n"); }
+         // Qualified original request fields are packed; use memcpy for each
+         // access. Accept only one full-frame, untransformed, nonplanar BGRA
+         // surface with real original backing memory. No generic capability
+@@ -2154,6 +2163,7 @@
+             traceDisplay(1, request);
+         }
+ #endif
++        { static unsigned seen; if (__atomic_fetch_add(&seen, 1U, __ATOMIC_RELAXED) < 3U) IOLog("T733 swap: validation result accepted=%d reason=%u\n", accepted, reason); }
+         native_legacy_swap_validation_observed(accepted,reason,request,surface);return accepted;
+     }
+     // The original slot-188 caller passes a uint32_t output and consumes an

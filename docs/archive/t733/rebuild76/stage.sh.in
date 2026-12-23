@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source env.sh
+test "$(adb get-state)" = recovery
+adb get-serialno | sha256sum -c inputs/T733XXS9DYF1/device-id.sha256
+test "$(adb shell getprop ro.bootloader)" = T733XXS9DYF1
+test "$(adb shell readlink -f /dev/block/by-name/userdata)" = /dev/block/sda34
+test "$(adb shell cat /sys/class/block/sda34/start)" = 19531776
+test "$(adb shell ls -A /sys/class/block/sda34/holders)" = dm-4
+test "$(adb shell cat /sys/class/block/dm-4/dm/name)" = userdata
+adb shell 'df -k /tmp' | awk 'END {exit !($1=="tmpfs" && $4>1300000)}'
+adb shell 'test ! -e /tmp/v76state && test ! -e /tmp/v25backup'
+fsck.fat -n device/build/releases/system-t733-76b-linux-02/payload.img
+fat=device/build/releases/system-t733-76b-linux-02/payload.img
+test "$(sha256sum "$fat" | cut -d ' ' -f1)" = @LOCAL_HISTORY_1@
+stage_file() {
+ adb push -Z "$1" "$2"
+ test "$(adb shell sha256sum "$2" | cut -d ' ' -f1)" = "$(sha256sum "$1" | cut -d ' ' -f1)"
+}
+stage_file "$fat" /tmp/v76fat
+stage_file rebuild76/x76 /tmp/x76
+adb shell sh -n /tmp/x76
+echo READY_76B

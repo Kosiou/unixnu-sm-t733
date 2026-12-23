@@ -1,0 +1,19 @@
+--- a/drivers/Adreno6xx/NativeAdrenoService.cpp
++++ b/drivers/Adreno6xx/NativeAdrenoService.cpp
+@@ -1366,6 +1366,16 @@
+         native_adreno_a6xx_stats[1]=uint32_t(published);
+         return;
+     }
++    // Standalone T733 bring-up without the optional userspace GPU package.
++    unsigned test=0, metal=1;
++    PE_parse_boot_argn("native-adreno-metal",&metal,sizeof(metal));
++    if(PE_parse_boot_argn("t733-gpu-test",&test,sizeof(test)) && test==1 && !metal) {
++        IOLog("T733 v15: requesting A642L hardware test (Metal off)\n");
++        const IOReturn startStatus=native_adreno_a6xx_request_start();
++        IOLog("T733 v15: GPU start request status=%08x\n",unsigned(startStatus));
++        return;
++    }
++
+     IOLog("NativeAdrenoA6xx: control ready, waiting for administrator Start request\n");
+ }
+ 

@@ -1,0 +1,28 @@
+--- a/drivers/Adreno6xx/NativeAdrenoService.cpp
++++ b/drivers/Adreno6xx/NativeAdrenoService.cpp
+@@ -21,6 +21,7 @@
+ #include <pexpert/pexpert.h>
+ #include <string.h>
+ 
++extern "C" void t733_thermal_start(void);
+ extern "C" const uint8_t native_adreno_firmware_image[];
+ extern "C" const uint64_t native_adreno_firmware_image_size;
+ extern "C" const uint8_t native_adreno_sqe_firmware_image[];
+@@ -1366,6 +1367,17 @@
+         native_adreno_a6xx_stats[1]=uint32_t(published);
+         return;
+     }
++    // Explicit boot-time test, with or without the Metal plugin.
++    unsigned test=0, metal=1;
++    PE_parse_boot_argn("native-adreno-metal",&metal,sizeof(metal));
++    if(PE_parse_boot_argn("t733-gpu-test",&test,sizeof(test)) && ((test==1 && !metal) || (test==2 && metal==1))) {
++        t733_thermal_start();
++        IOLog("T733 v16: requesting A642L hardware test Metal=%u\n",metal);
++        const IOReturn startStatus=native_adreno_a6xx_request_start();
++        IOLog("T733 v16: GPU start request status=%08x\n",unsigned(startStatus));
++        return;
++    }
++
+     IOLog("NativeAdrenoA6xx: control ready, waiting for administrator Start request\n");
+ }
+ 

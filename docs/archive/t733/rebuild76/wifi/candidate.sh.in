@@ -1,0 +1,47 @@
+#!/bin/bash
+# Isolated Linux development board. No ADB access or flashing.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../.."
+source env.sh
+export UNIXNU_RECORD_HASHES=0 UNIXNU_KERNELCACHE="$PWD/device/.cache/inputs/kernelcache.decompressed" UNIXNU_HARDWARE_INPUT="$PWD/device/local.toml"
+export UNIXNU_UNIQUE_CHIP_ID="$(python3 -B -c 'import tomllib;print(tomllib.load(open("device/local.toml","rb"))["hardware"]["unique_chip_id"])')"
+out=$PWD/device/build/wpss01
+board=$out/board
+export T733_RESOLVED_TREE="$out/gts7fewifi/ipados-17.7.11-21H461/gts7fewifi/tree"
+mkdir -p "$board/configs" "$out/logs"
+test ! -f "$out/verified"
+test device/.cache/inputs/data.dbr -ef rebuild76/data.dbr
+if [[ ! -e "$out/feeds" ]]; then cp -a --reflink=auto device/build/rebuild76/feeds "$out/feeds"; fi
+for f in drivers kits patches scripts package dts feeds.toml components.toml porting.toml local.toml unixnu.lock .cache support tools; do
+ if [[ -e device/$f && ! -e "$board/$f" ]]; then ln -s "$PWD/device/$f" "$board/$f"; fi
+done
+python3 -B - "$board" <<'PY'
+from pathlib import Path
+import sys,tomllib
+dest=Path(sys.argv[1])
+conf=Path('device/configs/gts7fewifi_defconfig').read_text()
+key='CONFIG_XNU_EXTRA_LD_ARCHIVES="'
+assert conf.count(key)==1
+probe=Path('rebuild76/wifi/libT733WpssProbe.a').resolve(strict=True)
+(dest/'configs/gts7fewifi_defconfig').write_text(conf.replace(key,key+'-Wl,-force_load,'+str(probe)+' '))
+orig=Path('device/board.toml').read_text()
+needle='  { id = "xnu-dpu-off"'
+assert orig.count(needle)==1
+entry='  { id = "xnu-wpss-probe", title = "T733 WiFi read only", type = "xnu", kernel_args = ["t733-wpss-probe=1"] },\n'
+result=orig.replace(needle,entry+needle)
+a,b=map(tomllib.loads,(orig,result))
+b['payload']['extra_entries'].pop(1)
+assert a==b
+(dest/'board.toml').write_text(result)
+PY
+run_stage() {
+ local label=$1
+ shift
+ echo "Starting $label"
+ python3 -B core/unixnu "$@" -D "$board" --out "$out" -j 4 > "$out/logs/$label.log" 2>&1 || { tail -15 "$out/logs/$label.log"; return 1; }
+}
+run_stage configure defconfig gts7fewifi_defconfig
+run_stage kernel build kernel
+run_stage menu build package
+run_stage payload build payload --kernel-arg t733-build=76b-wpss01 --trust-cache "$PWD/rebuild76/trust.bundle" --gpu-addon "$PWD/rebuild76/system.addon" --data-ramdisk "$PWD/device/.cache/inputs/data.dbr"

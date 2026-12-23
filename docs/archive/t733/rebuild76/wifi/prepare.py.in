@@ -1,0 +1,139 @@
+"""Prepare an optional TWRP RAM transfer for this tablet. No ADB or device I/O."""
+from pathlib import Path
+from hashlib import sha256
+import sys,os,re,subprocess as sp,tomllib
+
+if not __debug__:
+    raise SystemExit('Assertions required')
+os.umask(0o077)
+root = Path(__file__).resolve().parents[2]
+if sys.argv[1:] not in ([], ['wpss02'], ['wpss03'], ['wpss04'], ['wpss05'], ['wpss06'], ['wpss07'], ['wpss08'], ['wpss09'], ['wpss10'], ['wpss11'], ['wpss12'], ['wpss13'], ['wpss14'], ['wpss15'], ['wpss16'], ['wpss17'], ['wpss18'], ['wpss19'], ['wpss20']):
+    sys.exit('usage: prepare.py [wpss02|wpss03|wpss04|wpss05|wpss06|wpss07|wpss08|wpss09|wpss10|wpss11|wpss12|wpss13|wpss14|wpss15|wpss16|wpss17|wpss18|wpss19|wpss20]')
+version=int(sys.argv[1][-2:]) if sys.argv[1:] else 1
+second = version>=2
+out = root/'device/build'/f'wpss{version:02d}'
+fat = out/'dual.img'
+cfg = tomllib.loads((root/'device/package/data-layout.toml').read_text())
+u = cfg['userdata']
+assert (u['fat_offset'],u['fat_bytes'])==(8948<<20,512<<20)
+assert u['fat_offset']+u['fat_bytes']==u['image_bytes']<cfg['persistent_data']['offset']
+assert fat.stat().st_size==u['fat_bytes']
+def digest(file):
+    h=sha256()
+    with file.open('rb') as src:
+        for buf in iter(lambda:src.read(1<<20), b''):
+            h.update(buf)
+    return h.hexdigest()
+
+stock=digest(root/'device/build/releases/system-t733-76b-linux-02/payload.img')
+before=stock
+if version==20:
+    before=digest(root/'device/build/wpss19/dual.img')
+    assert before=='@LOCAL_WIFI_1@'
+elif version==19:
+    before=digest(root/'device/build/wpss18/dual.img')
+    assert before=='@LOCAL_WIFI_2@'
+elif version==18:
+    before=digest(root/'device/build/wpss17/dual.img')
+    assert before=='@LOCAL_WIFI_3@'
+elif version==17:
+    before=digest(root/'device/build/wpss16/dual.img')
+    assert before=='@LOCAL_WIFI_4@'
+elif version==16:
+    before=digest(root/'device/build/wpss15/dual.img')
+    assert before=='@LOCAL_WIFI_5@'
+elif version==15:
+    before=digest(root/'device/build/wpss14/dual.img')
+    assert before=='@LOCAL_WIFI_6@'
+elif version==14:
+    before=digest(root/'device/build/wpss13/dual.img')
+    assert before=='@LOCAL_WIFI_7@'
+elif version==13:
+    before=digest(root/'device/build/wpss12/dual.img')
+    assert before=='@LOCAL_WIFI_8@'
+elif version==12:
+    before=digest(root/'device/build/wpss11/dual.img')
+    assert before=='@LOCAL_WIFI_9@'
+elif version==11:
+    before=digest(root/'device/build/wpss10/dual.img')
+    assert before=='@LOCAL_WIFI_10@'
+elif version==10:
+    before=digest(root/'device/build/wpss09/dual.img')
+    assert before=='@LOCAL_WIFI_11@'
+elif version==9:
+    before=digest(root/'device/build/wpss08/dual.img')
+    assert before=='@LOCAL_WIFI_12@'
+elif version==8:
+    before=digest(root/'device/build/wpss07/dual.img')
+    assert before=='@LOCAL_WIFI_13@'
+elif version==7:
+    before=digest(root/'device/build/wpss06/dual.img')
+    assert before=='@LOCAL_WIFI_14@'
+elif version==6:
+    before=digest(root/'device/build/wpss05/dual.img')
+    assert before=='@LOCAL_WIFI_15@'
+elif version==5:
+    before=digest(root/'device/build/wpss04/dual.img')
+    assert before=='@LOCAL_WIFI_16@'
+elif version==4:
+    before=digest(root/'device/build/wpss03/dual.img')
+    assert before=='@LOCAL_WIFI_17@'
+elif version==3:
+    before=digest(root/'device/build/wpss02/dual.img')
+    assert before=='@LOCAL_WIFI_18@'
+elif second:
+    before=digest(root/'device/build/wpss01/dual.img')
+    assert before=='@LOCAL_WIFI_19@'
+after=digest(fat)
+assert stock=='@LOCAL_WIFI_20@' and before!=after
+assert (out/'verified').read_text().strip()==after
+template=(root/'rebuild76/x76').read_text()
+assert template.count('of="$u"')==1 and 'seek=8948 count=512 conv=notrunc,fsync' in template
+assert 'after='+stock in template
+assert 'V25_RESTORED' in template and 'XNU_V76_OK' in template
+template=re.sub('^before=[0-9a-f]{64}$','before='+before,template,flags=re.M)
+template=template.replace('after='+stock,'after='+after)
+for src,dst in [('v76fat','wpss01fat'),('v76state','wpss01state'),('v25backup','stock76backup'),
+                ('SAVE_V25','SAVE_76B'),('V25_RESTORED','BASE76_RESTORED'),
+                ('V76_STOPPED','WPSS01_STOPPED'),('XNU_V76_OK','WPSS01_OK')]:
+    template=template.replace(src,dst)
+template=template.replace('mark CHECK\n','test ! -e stock76backup\nmark CHECK\n')
+def adapt(text):
+    if not second:
+        return text
+    return (text.replace('wpss01',f'wpss{version:02d}').replace('WPSS01',f'WPSS{version:02d}')
+            .replace('stock76backup',f'prevwifi{version-1:02d}').replace('SAVE_76B',f'SAVE_WPSS{version-1:02d}')
+            .replace('BASE76_RESTORED',f'WPSS{version-1:02d}_RESTORED').replace('xw1',f'xw{version}'))
+template=adapt(template)
+assert 'before='+before in template and 'after='+after in template
+assert template.count('of="$u"')==1
+script=out/adapt('xw1')
+script.write_text(template)
+sp.run(['sh','-n',script],check=True)
+stage=(root/'rebuild76/stage.sh').read_text()
+stage=stage[:stage.index('fsck.fat')]
+stage=stage.replace('cd "$(dirname "$0")/.."','cd "$(dirname "$0")/../../.."')
+stage=stage.replace('v76state','wpss01state').replace('v25backup','stock76backup')
+stage+='''fat=device/build/wpss01/dual.img
+fsck.fat -n "$fat"
+test "$(sha256sum "$fat" | cut -d ' ' -f1)" = "''' +after+ '''"
+test "$(adb shell cat /sys/class/power_supply/battery/capacity)" -ge 30
+stage_file() {
+ adb push -Z "$1" "$2"
+ test "$(adb shell sha256sum "$2" | cut -d ' ' -f1)" = "$(sha256sum "$1" | cut -d ' ' -f1)"
+}
+stage_file "$fat" /tmp/wpss01fat
+stage_file device/build/wpss01/xw1 /tmp/xw1
+adb shell sh -n /tmp/xw1
+echo READY_WPSS01
+'''
+host=out/'stage.sh'
+host.write_text(adapt(stage))
+if second:
+    check=adapt((root/'rebuild76/wifi/readback.sh').read_text()).replace(stock,before)
+    check=check.replace('/../.."','/../../.."')
+    assert before in check and f'/tmp/prevwifi{version-1:02d}' in check and 'artifacts/root-v3/boot.img' in check
+    (out/'readback.sh').write_text(check)
+    sp.run(['bash','-n',out/'readback.sh'],check=True)
+sp.run(['bash','-n',host],check=True)
+print('TWRP transfer prepared locally, nothing sent')

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Reuse the local verified vendor inputs, BootShim and patched EDK2 tree.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+source env.sh
+export PATH="$PWD/.uefi-env/bin:$PATH" PYTHON="$PWD/.uefi-env/bin/python3"
+here=$PWD
+work="$PWD/device/build/work/gts7fewifi/ipados-17.7.11-21H461/gts7fewifi"
+export CLANG_BIN="$work/toolchain/" T733_USERDATA_PAYLOAD=1
+out="$PWD/artifacts/t733-menu-status"
+mkdir -p "$out"
+cd uefi
+export WORKSPACE="$PWD"
+export EDK_TOOLS_PATH="$PWD/Mu_Basecore/BaseTools"
+export EDK_TOOLS_BIN="$EDK_TOOLS_PATH/Source/C/bin"
+export PACKAGES_PATH="$PWD/Platforms/Samsung:$PWD/Common/Mu:$PWD/Common/Mu_OEM_Sample:$PWD/Mu_Basecore:$PWD/Silicon/Qualcomm:$PWD/Silicon/Samsung:$PWD/Silicon/Silicium:$PWD/Silicium-ACPI:$here/core/package:$work/tree/drivers/DarwinBoot"
+export PATH="$EDK_TOOLS_BIN:$EDK_TOOLS_PATH/BinWrappers/PosixLike:$PATH"
+build -n 6 -a AARCH64 -t CLANGPDB -b DEBUG \
+    -p Platforms/Samsung/gts7fewifiPkg/gts7fewifi.dsc \
+    -D ENABLE_SECUREBOOT=0 -D FD_BASE=0x9fc41000 \
+    -D FD_SIZE=0x2bf000 -D FD_BLOCKS=0x2bf -D DEVICE_MODEL=0 \
+    -D MEMORY_PROTECTION=TRUE -D SHIP_MODE=FALSE -D BUILDID_STRING=Unknown \
+    -D T733_USERDATA_PAYLOAD=1 -D T733_USB_MENU=1 >"$out/build.log" 2>&1 || {
+    tail -40 "$out/build.log"; exit 1;
+}
+tail -6 "$out/build.log"

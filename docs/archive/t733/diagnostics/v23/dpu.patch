@@ -1,0 +1,112 @@
+--- a/package/T733Display/DisplayPower.cpp
++++ b/package/T733Display/DisplayPower.cpp
+@@ -266,6 +266,15 @@
+ 
+ } // namespace
+ 
++// This mode only enables the board's existing register clocks. Leave the
++// inherited panel, brightness and boost controller under firmware control.
++extern "C" bool t733_dpu_register_clocks(void)
++{
++    if (panel.ready) return true;
++    if (panel.gccMap || panel.displayClockMap) return false;
++    return enableDisplayRegisterClocks();
++}
++
+ extern "C" bool t733_display_power_start(void)
+ {
+     if (panel.ready) {
+--- a/drivers/NativeMobileDisplay/NativeDpuScanout.cpp
++++ b/drivers/NativeMobileDisplay/NativeDpuScanout.cpp
+@@ -6,7 +6,17 @@
+ #include <kern/clock.h>
+ #include <pexpert/pexpert.h>
+ 
++extern "C" bool t733_dpu_register_clocks(void);
++
+ namespace {
++
++bool minimalCapture = false;
++
++void checkpoint(const char *stage) {
++    if (!minimalCapture) return;
++    IOLog("T733 v23 DPU: %s\n", stage);
++    IOSleep(300);
++}
+ 
+ constexpr uint64_t MdpPhysical = 0x0ae00000;
+ constexpr uint64_t MdpBytes = 0x84000;
+@@ -136,6 +146,18 @@
+         snapshot.firmwareStride = video.v_rowBytes;
+     }
+ 
++    if (minimalCapture) {
++        checkpoint("firmware geometry");
++        // Preserve the original four-pipe ownership check. Omit unrelated
++        // mixer, interface, interrupt and timing diagnostics.
++        for (unsigned i = 0; i < NativeDpuPipeCount; ++i) {
++            const uint32_t address = read32(mapping, PipeBases[i] + 0x14);
++            if (snapshot.firmwarePhysical && address == snapshot.firmwarePhysical)
++                snapshot.firmwarePipeMask |= 1U << i;
++        }
++        checkpoint("pipe ownership read");
++        return;
++    }
+     snapshot.mdssInterruptStatus = read32(mapping, 0x10);
+     snapshot.mdpInterruptEnable = read32(mapping, 0x1010);
+     snapshot.mdpInterruptStatus = read32(mapping, 0x1014);
+@@ -284,6 +306,7 @@
+             (route.s2cr >> 16) & 3, route.s2cr & 255);
+     }
+ 
++    checkpoint("before display contexts");
+     // Only banks reached by a valid translating display route are accessed.
+     for (unsigned index = 0; index < snapshot.streamCount; ++index) {
+         const NativeDpuStreamRoute &route = snapshot.streams[index];
+@@ -296,6 +319,17 @@
+ }
+ 
+ IOReturn captureHardware() {
++    unsigned mode = 0;
++    PE_parse_boot_argn("t733-dpu-minimal", &mode, sizeof(mode));
++    minimalCapture = mode == 1;
++    if (minimalCapture) {
++        checkpoint("before register clocks");
++        if (!t733_dpu_register_clocks()) {
++            checkpoint("register clocks unavailable");
++            return kIOReturnNotReady;
++        }
++        checkpoint("before MDP mapping");
++    }
+     IOMemoryMap *mdp = mapRegisters(MdpPhysical, MdpBytes);
+     if (!mdp || !mdp->getVirtualAddress()) {
+         OSSafeReleaseNULL(mdp);
+@@ -304,6 +338,7 @@
+ 
+     snapshot.version = 1;
+     IOLog("T733 DPU: capture begin mdp=%llx bytes=%llx\n", MdpPhysical, MdpBytes);
++    checkpoint("before hardware version");
+     snapshot.hardwareVersion = read32(mdp, 0);
+     IOLog("T733 DPU: hardware version=%08x\n", snapshot.hardwareVersion);
+     if ((snapshot.hardwareVersion & 0xffff0000U) != 0x70020000U) {
+@@ -311,16 +346,20 @@
+         return kIOReturnUnsupported;
+     }
+ 
++    checkpoint("hardware version accepted");
+     captureDpu(mdp);
+     mdp->release();
+ 
++    checkpoint("before SMMU mapping");
+     IOMemoryMap *smmu = mapRegisters(AppsSmmuPhysical, AppsSmmuBytes);
+     if (!smmu || !smmu->getVirtualAddress()) {
+         OSSafeReleaseNULL(smmu);
+         return kIOReturnNoMemory;
+     }
+ 
++    checkpoint("before SMMU routes");
+     const IOReturn result = captureSmmu(smmu);
++    checkpoint("SMMU read returned");
+     smmu->release();
+ 
+     return result;

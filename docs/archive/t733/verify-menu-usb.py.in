@@ -1,0 +1,95 @@
+"""Verify the T733 firmware diff and repackage the known-good v3 BOOT locally."""
+import os, gzip, hashlib, subprocess, tempfile, json
+if not __debug__: raise SystemExit('requires assertions')
+os.umask(0o077)
+from pathlib import Path
+from rebuild76.boot76 import materialize
+import uuid,lzma,re,struct
+def unpack(d):
+ g=uuid.UUID('@FIRMWARE_GUID_1@').bytes_le+b'\x18\0\1\0'
+ i=d.index(g)
+ b=lzma.LZMADecompressor(format=lzma.FORMAT_ALONE).decompress(d[i+20:])[8:]
+ assert b[40:44]==b'_FVH' and len(b)==struct.unpack_from('<Q',b,32)[0]
+ return b
+def parts(b):
+ result={}
+ i=struct.unpack_from('<H',b,48)[0]
+ while i+24<=len(b) and b[i:i+24]!=b'\xff'*24:
+  size=int.from_bytes(b[i+20:i+23],'little')
+  assert 24<=size<=len(b)-i
+  if b[i+18]!=0xf0:
+   name=str(uuid.UUID(bytes_le=b[i:i+16])).upper()
+   assert name not in result
+   result[name]=b[i:i+size]
+  i=(i+size+7)&~7
+ return result
+fw=Path('uefi/Build/gts7fewifiPkg/DEBUG_CLANGPDB/FV')
+old=Path('inputs/76b/uefi/SILICIUM_UEFI.fd').read_bytes()
+new=(fw/'SILICIUM_UEFI.fd').read_bytes()
+a,b=parts(unpack(old)),parts(unpack(new))
+assert list(a)==list(b)
+delta=[k for k in a if a[k]!=b[k]]
+print('modules',len(a),'changes',len(delta))
+
+assert len(a)==103
+assert unpack(new)==(fw/'FVMAIN.Fv').read_bytes()
+def clean(data):
+ data=re.sub(rb'RSDS.{8}LLD PDB[.]',b'RSDS-DEBUG',data,flags=re.DOTALL)
+ return re.sub(rb'(?:[0-9]\x00){2}/\x00(?:[0-9]\x00){2}/\x00(?:[0-9]\x00){4}',b'DATE',data)
+actual={k for k in delta if clean(a[k])!=clean(b[k])}
+assert actual=={'@FIRMWARE_GUID_2@','@FIRMWARE_GUID_3@'},actual
+assert all(s in b['@FIRMWARE_GUID_3@'] for s in (b'T733 STATUS',b'T733 BOOT STOCK',b'T733 BOOT TEST','T733UEFI001'.encode('utf-16-le')))
+assert new[40:44]==b'_FVH' and len(new)==len(old)==0x2bf000
+assert sum(struct.unpack_from('<36H',new))%65536==0
+with tempfile.TemporaryDirectory() as directory:
+ stock=Path(directory)/'boot.img'
+ materialize(stock)
+ base=stock.read_bytes()
+assert hashlib.sha256(base).hexdigest()=='@LOCAL_MENU_1@'
+assert hashlib.sha256(base).hexdigest()==json.loads(Path('rebuild76/verification.json').read_text())['boot.img']
+k,r=struct.unpack_from('<II',base,8)
+shim=Path('uefi/BootShim/BootShim.bin').read_bytes()
+assert gzip.decompress(base[4096:4096+k])==shim+old and len(shim)==128
+payload=gzip.compress(shim+new,compresslevel=9,mtime=0)
+assert gzip.decompress(payload)==shim+new
+out=Path('artifacts/t733-menu-status')
+prior=Path('artifacts/t733-menu-last/boot.img').read_bytes()
+assert hashlib.sha256(prior).hexdigest()=='@LOCAL_MENU_2@'
+packed_size,=struct.unpack_from('<I',prior,8)
+installed=gzip.decompress(prior[4096:4096+packed_size])
+assert installed[:128]==shim and len(installed)==128+len(new)
+previous=parts(unpack(installed[128:]))
+assert list(previous)==list(b)
+app='@FIRMWARE_GUID_3@'
+assert 'TWRP 3/3: flag verified twice.'.encode('utf-16-le') in b[app]
+assert 'USB last status only'.encode('utf-16-le') in b[app]
+changes={k for k in b if clean(previous[k])!=clean(b[k])}
+assert changes=={app},changes
+assert all(s in b[app] for s in (b'T733 LAST FRESH',b'T733 LAST RETURNED',b'T733 BOOT TWRP', b'T733 MENU 2 STOCK TEST TWRP', 'Reboot to TWRP'.encode('utf-16-le')))
+print('installed BOOT comparison passed, only UniXNU application changed after normalization')
+with tempfile.TemporaryDirectory(dir=out) as tmp:
+ t=Path(tmp)
+ header=bytearray(4096)
+ header[:8]=b'ANDROID!'
+ struct.pack_into('<I',header,8,len(payload))
+ struct.pack_into('<II',header,36,4096,2)
+ (t/'carrier').write_bytes(header+payload)
+ (t/'boot.img').write_bytes(base)
+ subprocess.run(['python3','uefi/Resources/Scripts/package_gts7fewifi_boot.py','--recovery-image',t/'carrier','--stock-boot',t/'boot.img','--output-dir',t/'image'],check=True)
+ img=t/'image/boot.img'
+ raw=img.read_bytes()
+ assert raw[:4096]==base[:8]+struct.pack('<I',len(payload))+base[12:4096]
+ assert raw[4096:4096+len(payload)]==payload and len(raw)==len(base)==96*1024**2
+ align=lambda n:(n+4095)&~4095
+ end=4096+align(len(payload))
+ assert not raw[4096+len(payload):end].strip(b'\0')
+ assert raw[end:end+r]==base[4096+align(k):4096+align(k)+r]
+ assert raw[end+align(r):].rstrip(b'\0')==b'SEANDROIDENFORCE'
+ subprocess.run(['python3','uefi/.cache/mkbootimg/unpack_bootimg.py','--boot_img',img,'--out',t/'readback'],check=True,stdout=subprocess.DEVNULL)
+ assert (t/'readback/kernel').read_bytes()==payload and (t/'readback/ramdisk').read_bytes()==raw[end:end+r]
+ if (out/'boot.img').exists() and (out/'boot.img').read_bytes()!=raw:
+  raise RuntimeError('Keep installed BOOT immutable. Choose a new output directory for another build.')
+ img.replace(out/'boot.img')
+ digest=hashlib.sha256(raw).hexdigest()
+ (out/'boot.sha256').write_text(digest+'  boot.img\n')
+ print('verified menu USB BOOT',digest)

@@ -1,0 +1,85 @@
+/* Private T733 test build only. Included by the board's CDC driver.
+ * Never accept a reset target, path or register value from the USB client. */
+#include <sys/random.h>
+#include <sys/reboot.h>
+#include <corecrypto/cchmac.h>
+#include <corecrypto/ccsha2.h>
+#include "ReturnSecret.h"
+
+static uint8_t return_nonce[16];
+static uint64_t return_deadline;
+static bool return_enabled, return_pending, return_used;
+static volatile uint32_t *return_reason;
+extern int t733_return_commit(void);
+
+static void return_hex(char *out, const uint8_t *in, unsigned len)
+{
+    const char *digits = "0123456789abcdef";
+    for (unsigned i = 0; i < len; ++i) {
+        out[2*i] = digits[in[i] >> 4];
+        out[2*i+1] = digits[in[i] & 15];
+    }
+    out[2*len] = 0;
+}
+
+/* Called only at the platform's final orderly restart after UFS shutdown. */
+int t733_return_commit(void)
+{
+    volatile uint32_t *reason = os_atomic_load(&return_reason, acquire);
+    if (!reason) return 0;
+    *reason = 0x77665502U;
+    __asm__ volatile("dsb sy" ::: "memory");
+    return *reason == 0x77665502U ? 0 : -1;
+}
+
+static void return_worker(void *arg __unused, wait_result_t result __unused)
+{
+    vm_offset_t page = ml_io_map(0x146aa000, 0x1000);
+    if (!page || get_system_inshutdown() || panicking) {
+        printf("T733 RETURN stopped\n");
+        return;
+    }
+    printf("T733 RETURN accepted\n");
+    uint64_t limit;
+    clock_interval_to_deadline(750, NSEC_PER_MSEC, &limit);
+    (void)assert_wait_deadline(&return_pending, THREAD_UNINT, limit);
+    thread_block(THREAD_CONTINUE_NULL);
+    if (!get_system_inshutdown() && !panicking) {
+        os_atomic_store(&return_reason, (volatile uint32_t *)(page + 0x65c), release);
+        int error = reboot_kernel(RB_AUTOBOOT, NULL);
+        os_atomic_store(&return_reason, NULL, release);
+        printf("T733 RETURN stopped error=%d\n", error);
+    }
+}
+
+static void return_command(const char *cmd)
+{
+    if (!return_enabled || return_used || get_system_inshutdown() || panicking) {
+        printf("T733 RETURN unavailable\n");
+        return;
+    }
+    if (!strcmp(cmd, "return challenge")) {
+        char nonce[33];
+        read_random(return_nonce, sizeof(return_nonce));
+        return_hex(nonce, return_nonce, sizeof(return_nonce));
+        clock_interval_to_deadline(8, NSEC_PER_SEC, &return_deadline);
+        printf("T733 RETURN v1 %s\n", nonce);
+        return;
+    }
+    uint64_t until = return_deadline;
+    return_deadline = 0;
+    if (until && mach_absolute_time() < until && !strncmp(cmd, "return recovery ", 16) &&
+        strlen(cmd) == 80) {
+        uint8_t tag[32];
+        char expected[65];
+        cchmac(ccsha256_di(), sizeof(return_key), return_key,
+               sizeof(return_nonce), return_nonce, tag);
+        return_hex(expected, tag, sizeof(tag));
+        if (timingsafe_bcmp(expected, cmd + 16, 64) == 0) {
+            return_used = true;
+            return_pending = true;
+            return;
+        }
+    }
+    printf("T733 RETURN denied\n");
+}

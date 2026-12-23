@@ -1,0 +1,106 @@
+"""Preserve the installed 76b profile, then add one separate opt-in kernel using UniXNU's FAT writer."""
+from pathlib import Path
+import json, os, shutil, subprocess as sp, sys, tempfile, tomllib
+
+if not __debug__:
+    sys.exit('Assertions required')
+os.umask(0o077)
+root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root/'core/scripts'))
+from unixnu.payload import check_args, write_volume
+build = root/'device/build'
+candidate = build/'usbreturn02'
+probe_arg = 't733-usb-return=1'
+build_arg = 't733-build=76b-usbreturn02'
+work, = (candidate/'gts7fewifi').glob('*/gts7fewifi')
+old, = (build/'rebuild76/gts7fewifi').glob('*/gts7fewifi')
+stock = build/'releases/system-t733-76b-linux-02/payload.img'
+trial = work/'payload/payload.img'
+dest = candidate/'dual.img'
+assert not dest.exists()
+assert stock.stat().st_size == trial.stat().st_size == 512*1024**2
+orig, generated = [json.loads((p/'kernel/kernel.json').read_text()) for p in (old, work)]
+assert orig['components'] == generated['components']
+assert orig['codeless_components'] == generated['codeless_components']
+for name in ['early_security_initializers', 'module_entrypoints']:
+    assert orig[name].keys() == generated[name].keys()
+for name in ['abi_qualified','runtime_qualified','loadable','instruction_relocation_complete']:
+    assert orig[name] == generated[name]
+def patches(p):
+    manifest = json.loads((p/'tree/.cache/xnu-patch-selection.json').read_text())
+    return manifest['xnu_commit'], [Path(entry[0]).name for entry in manifest['patches']]
+assert patches(old)==patches(work)
+print('Same XNU revision, ordered patches and',len(generated['components']),'components')
+
+def unpack(image, path):
+    sp.run(['fsck.fat','-n',image],check=True,stdout=sp.DEVNULL)
+    path.mkdir()
+    sp.run(['mcopy','-s','-i',image,'::/EFI',path],check=True)
+    return path/'EFI/UniXNU'
+
+def compare(a,b):
+    sp.run(['cmp','--',a,b],check=True)
+
+def config(path):
+    return tomllib.loads((path/'unixnu.toml').read_text())
+
+def filelist(path):
+    return sorted(f.relative_to(path) for f in path.rglob('*') if f.is_file())
+
+with tempfile.TemporaryDirectory(dir=candidate) as td:
+    tmp = Path(td)
+    src = unpack(stock,tmp/'stage')
+    new = unpack(trial,tmp/'trial')
+    assert filelist(src)==filelist(new)
+    base = config(src)
+    assert base['boot']['default']=='xnu' and base['entry'][0]['id']=='xnu'
+    assert base['entry'][0]['title']=='Boot UniXNU'
+    entry, = [e for e in config(new)['entry'] if e['id']=='xnu-wpss-probe']
+    assert entry['type']=='xnu' and entry['initrd']==base['entry'][0]['initrd']
+    assert entry['path']=='Payloads/kernel.macho'
+    assert set(entry)=={'id','title','type','path','initrd','args'}
+    assert entry['title']=='T733 USB Recovery 02'
+    args=entry['args'].split()
+    assert args.count(probe_arg)==1
+    assert args.count(build_arg)==1
+    normalized=[v for v in args if v!=probe_arg]
+    normalized[normalized.index(build_arg)]='t733-build=system-t733-76b-linux-02'
+    assert normalized==base['entry'][0]['args'].split()
+    assert check_args(args)==entry['args']
+    entry['path']='Payloads/wpss.macho'
+    for p in [src,new]:
+        compare(p/entry['initrd'], root/'rebuild76/data.dbr')
+        compare(p/'Payloads/kernel.macho.trustcache',root/'rebuild76/trust.bundle')
+        compare(p/'Payloads/kernel.macho.gpuaddon',root/'rebuild76/system.addon')
+    compare(src/'Payloads/kernel.macho',old/'kernel/kernel.macho')
+    compare(new/'Payloads/kernel.macho',work/'kernel/kernel.macho')
+    symbols=sp.check_output(['llvm-nm',new/'Payloads/kernel.macho'],text=True)
+    assert all(sym in symbols for sym in ('_t733_return_commit','_return_worker','_native_ufs_shutdown_complete','_reboot_kernel','_cchmac','_ccsha256_di'))
+    assert '_t733_wpss_start' not in symbols
+    kernel=(new/'Payloads/kernel.macho').read_bytes()
+    key=(candidate/'return.key').read_bytes()
+    assert len(key)==32 and kernel.count(key)==1 and key not in (old/'kernel/kernel.macho').read_bytes()
+    assert b'T733 RETURN accepted' in kernel and b'T733 RETURN SDAM status=' in kernel
+    assert b'T733 WPSS19' not in kernel
+    assert (work/'tree/.cache/xnu-work/bsd/dev/Return.h').read_bytes()==Path(__file__).with_name('Return.h').read_bytes()
+    print('Verified test-only USB return worker and UFS shutdown callback, no WPSS probe')
+    for suffix in ('','.adt','.trustcache','.gpuaddon'):
+        shutil.copyfile(new/('Payloads/kernel.macho'+suffix),src/(entry['path']+suffix))
+    menu=src/'unixnu.toml'
+    first, other=menu.read_text().split('[[entry]]\n',2)[1:]
+    prefix=menu.read_text().split('[[entry]]\n',1)[0]
+    block=''.join(f'{k} = {json.dumps(v)}\n' for k,v in entry.items())
+    menu.write_text(prefix+'[[entry]]\n'+first+'[[entry]]\n'+block+'[[entry]]\n'+other)
+    expected=config(src)
+    assert expected['entry'].pop(1)==entry and expected==base
+    image=tmp/'dual.img'
+    write_volume(tmp/'stage',image,'T733ESP',512)
+    back=unpack(image,tmp/'readback')
+    assert filelist(src)==filelist(back)
+    assert config(back)['entry'][1] == entry
+    for p in filelist(src):
+        compare(src/p,back/p)
+    assert image.stat().st_size==stock.stat().st_size
+    image.rename(dest)
+    (candidate/'verified').write_text(sp.check_output(['sha256sum',dest],text=True).split()[0]+'\n')
+    print('PASS full FAT readback. Default 76b preserved. Second entry:',entry['title'])

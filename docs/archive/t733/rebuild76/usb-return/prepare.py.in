@@ -1,0 +1,59 @@
+from pathlib import Path
+import shutil, sys, os, secrets, subprocess as sp, tomllib
+if not __debug__: raise SystemExit('assertions required')
+here=Path(__file__).resolve().parent
+dest=Path(sys.argv[1])
+def replace(p,old,new):
+    s=p.read_text()
+    assert s.count(old)==1, old
+    p.write_text(s.replace(old,new))
+def cells(node):
+    return sp.check_output(['fdtget','-tx','uefi/.cache/device-vendor_boot/dtb',node,'reg'],text=True).strip()
+node='/soc/qcom,msm-imem@146aa000'
+assert cells(node)=='146aa000 1000' and cells(node+'/restart_reason@65c')=='65c 4'
+for folder in ('drivers','package'):
+    path=dest/folder
+    assert not path.is_symlink()
+    path.mkdir(exist_ok=True)
+    for p in (Path('device')/folder).absolute().iterdir():
+        if p.name not in ('NativeUsbDebug','ShengPlatformPower.cpp') and not (path/p.name).exists():
+            (path/p.name).symlink_to(p)
+usb=dest/'drivers/NativeUsbDebug'
+shutil.copytree('device/drivers/NativeUsbDebug',usb,dirs_exist_ok=True)
+shutil.copyfile(here/'Return.h',usb/'Return.h')
+secret=dest.parent/'return.key'
+if not secret.exists():
+    with secret.open('xb') as f: f.write(secrets.token_bytes(32))
+key=secret.read_bytes()
+assert len(key)==32 and not secret.stat().st_mode & 0o077
+(usb/'ReturnSecret.h').write_text('static const uint8_t return_key[32] = {'+','.join(map(str,key))+'};\n')
+c=usb/'native_usb_debug.c'
+replace(c,'char command[64];','char command[96];')
+replace(c,'static void command_line(void)', '#include "Return.h"\nstatic void command_line(void)')
+replace(c,'    else if (!strcmp(u.command, "ping"))','    else if (!strncmp(u.command, "return ", 7))\n        return_command(u.command);\n    else if (!strcmp(u.command, "ping"))')
+replace(c,'                u.command_overflow = true;\n        }','                u.command_overflow = true;\n        } else {\n            u.command_overflow = true;\n        }')
+replace(c,'    unsigned reported_generation = 0;', '''    unsigned opt_in = 0;
+    return_enabled = PE_parse_boot_argn("t733-usb-return", &opt_in, sizeof(opt_in)) && opt_in == 1;
+    unsigned reported_generation = 0;''')
+replace(c,'        if (!panicking && native_usb_net_set_link) {','''        if (return_pending && !panicking) {
+            return_pending = false;
+            thread_t worker;
+            if (kernel_thread_start(return_worker, NULL, &worker) == KERN_SUCCESS)
+                thread_deallocate(worker);
+            else
+                printf("T733 RETURN stopped worker\\n");
+        }
+        if (!panicking && native_usb_net_set_link) {''')
+cpp=dest/'package/ShengPlatformPower.cpp'
+shutil.copyfile('device/package/ShengPlatformPower.cpp',cpp)
+replace(cpp,'int native_ufs_shutdown_complete(void) __attribute__((weak_import));','int native_ufs_shutdown_complete(void);\nint t733_return_commit(void);')
+replace(cpp,'orderly && native_ufs_shutdown_complete && !native_ufs_shutdown_complete()', 'orderly && !native_ufs_shutdown_complete()')
+replace(cpp,'    register uint64_t x0', '''    if (type == kPERestartCPU && t733_return_commit() != 0) {
+        IOLog("T733PlatformPower: recovery reason did not latch\\n");
+    }
+    register uint64_t x0''')
+shutil.copyfile('device/configs/gts7fewifi_defconfig',dest/'configs/gts7fewifi_defconfig')
+shutil.copyfile('device/board.toml',dest/'board.toml')
+needle='  { id = "xnu-dpu-off"'
+entry='  { id = "xnu-wpss-probe", title = "T733 USB Recovery", type = "xnu", kernel_args = ["t733-usb-return=1"] },\n'
+replace(dest/'board.toml',needle,entry+needle)

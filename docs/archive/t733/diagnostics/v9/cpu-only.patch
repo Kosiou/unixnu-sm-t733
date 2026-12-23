@@ -1,0 +1,34 @@
+--- a/package/T733Display/DisplayRegistration.cpp
++++ b/package/T733Display/DisplayRegistration.cpp
+@@ -137,16 +137,29 @@
+         }
+     }
+ 
+-    step("start path returned");
++    step(displayStarted ? "start succeeded" : "start failed");
+     OSSafeReleaseNULL(typeData);
++    step("released typeData");
+     OSSafeReleaseNULL(ranges);
++    step("released ranges");
+     OSSafeReleaseNULL(memory);
++    step("released memory");
+     if (displayStarted) {
+         activeDisplay = display;
+         activeProvider = provider;
+         OSSafeReleaseNULL(treeParent);
++        step("released treeParent");
+         IOLog("T733 display: CPU framebuffer service ready 1600x2560 stride=%lu\n", video.v_rowBytes);
+-        t733_dpu_capture_start();
++        unsigned cpuOnly = 0, scanout = 0;
++        PE_parse_boot_argn("t733-cpu-only", &cpuOnly, sizeof(cpuOnly));
++        PE_parse_boot_argn("t733-dpu-scanout", &scanout, sizeof(scanout));
++        if (cpuOnly == 1 && !scanout) {
++            step("skip DPU capture for CPU output");
++        } else {
++            step("before DPU capture");
++            t733_dpu_capture_start();
++            step("after DPU capture");
++        }
+         return;
+     }
+ 
