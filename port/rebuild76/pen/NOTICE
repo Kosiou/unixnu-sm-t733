@@ -1,0 +1,32 @@
+Local SM-T733 pen candidate for 21H461
+
+W9021.cpp implements the normal-address wire format. The chip's flash
+protocol, the firmware and the Android and Windows drivers are not included.
+
+Hardware and protocol references
+* SM-T733 T733XXS9DYF1 vendor_boot and all three original DT overlays.
+* Samsung Wacom driver in Bush-cat/android_kernel_samsung_sm7325, commit
+  19cf72ed01c090bb8c37cd2be5d9e9d7e897753e, drivers/input/wacom
+  (wacom_dev.h, wacom_reg.h, wacom_i2c.c). See that project's GPL terms.
+* Project-Aloha/windows_hardware_pen_wacom_src, commit
+  cc9ae7edfec535b6de7f20e685e0205511e4e4a9, SM-T733 W9021 input format.
+* Apple apple-oss-distributions/IOHIDFamily, tag IOHIDFamily-2031.120.4,
+  IOHIDUsageTables.h, IOHIDEventDriver.cpp, IOHIDDevice.cpp,
+  IOHIDElementPrivate.cpp and IOHIDDescriptorParser for report interpretation.
+  Calibration and digitizer dispatch were checked against the local
+  21H461 IOHIDFamily component. No Apple binary is included here.
+* SM7325 Android kernel 8d025943bccd, drivers/soc/qcom/cmd-db.c,
+  drivers/soc/qcom/rpmh-rsc.c, drivers/regulator/rpmh-regulator.c and
+  include/dt-bindings/regulator/qcom,rpmh-regulator-levels.h. Linux
+  7.0.14 drivers/regulator/qcom-rpmh-regulator.c identifies PM8350C L13.
+  The new board diagnostics use the local Wi-Fi driver's RscIO and
+  EqualVote helpers and its TCS1 completion and cleanup rules.
+* Linux upstream edbafe65eef2 (rpmh_read, active-set single-command
+  reads) and 09d99ff7fc3c (regulator boot readback word layout).
+  VRM response data includes status bits. Decode voltage with mask 0x1fff,
+  enable with mask 1, and mode with mask 7. Protocol references only.
+  No upstream Linux code is included here.
+
+The board integration uses the UniXNU-SM-T733 touch and PMIC key drivers'
+IOHIDDevice ABI and deferred registration pattern, the existing TLMM
+interrupt provider and NativeGeniI2c. Their notices and licenses apply.
