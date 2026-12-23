@@ -13,7 +13,7 @@
 [submodule "drivers/NativeMobileDisplay"]
 	path = drivers/NativeMobileDisplay
 	url = https://github.com/Kosiou/unixnu-nativemobiledisplay.git
-	branch = unixnu-sm-t733-integration
+	branch = unixnu-sm-t733
 [submodule "drivers/NativeRamBlock"]
 	path = drivers/NativeRamBlock
 	url = https://github.com/RigoLigoRLC/unixnu-nativeramblock.git
@@ -21,7 +21,7 @@
 [submodule "drivers/NativeUfs"]
 	path = drivers/NativeUfs
 	url = https://github.com/Kosiou/unixnu-nativeufs.git
-	branch = unixnu-sm-t733-integration
+	branch = unixnu-sm-t733
 [submodule "kits/NativePrelink"]
 	path = kits/NativePrelink
 	url = https://github.com/RigoLigoRLC/unixnu-nativeprelink.git
@@ -37,7 +37,7 @@
 [submodule "drivers/NativeQcomSpmi"]
 	path = drivers/NativeQcomSpmi
 	url = https://github.com/Kosiou/unixnu-nativeqcomspmi.git
-	branch = unixnu-sm-t733-integration
+	branch = unixnu-sm-t733
 [submodule "drivers/NativePmicKeys"]
 	path = drivers/NativePmicKeys
 	url = https://github.com/RigoLigoRLC/unixnu-nativepmickeys.git
@@ -45,7 +45,7 @@
 [submodule "drivers/NativeGeniI2c"]
 	path = drivers/NativeGeniI2c
 	url = https://github.com/Kosiou/unixnu-nativegenii2c.git
-	branch = unixnu-sm-t733-integration
+	branch = unixnu-sm-t733
 [submodule "drivers/NativeQcomDsi"]
 	path = drivers/NativeQcomDsi
 	url = https://github.com/RigoLigoRLC/unixnu-nativeqcomdsi.git
@@ -53,4 +53,4 @@
 [submodule "drivers/Adreno6xx"]
 	path = drivers/Adreno6xx
 	url = https://github.com/Kosiou/unixnu-adreno6xx.git
-	branch = unixnu-sm-t733-integration
+	branch = unixnu-sm-t733
