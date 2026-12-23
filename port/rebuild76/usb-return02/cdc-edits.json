@@ -1,0 +1,142 @@
+{
+  "native_usb_debug.c": {
+    "base": "14922f40107fc133e1fa40f594c5e6be95655e4f",
+    "edits": [
+      [
+        144,
+        144,
+        "    /* tx_bytes counts submissions as before. cursor is the first byte\n     * not yet completed, never the end of a still-owned DMA buffer. */\n"
+      ],
+      [
+        146,
+        146,
+        "    uint64_t tx_done, tx_residual, tx_uncertain, tx_skipped, tx_replays, panic_floor;\n    unsigned tx_pending;\n    bool tx_rebased;\n    uint64_t console_ready_at;\n"
+      ],
+      [
+        160,
+        161,
+        "    uint64_t reset_count, recovery_attempts, recovery_deadline, failures;\n"
+      ],
+      [
+        334,
+        334,
+        "/* Only the controller owner accounts for EP3. A disconnect, bus error\n * or reset without a trustworthy completion may duplicate bytes on the\n * next open. Keep the unconfirmed range available, and count it once. */\nstatic void cdc_cancel(void)\n{\n    u.tx_uncertain += u.tx_pending;\n    u.tx_pending = 0;\n    u.tx_rebased = false;\n}\nstatic void cdc_complete(unsigned count)\n{\n    if (!u.tx_pending || u.tx_pending != u.requested[3] || count > u.tx_pending) {\n        cdc_cancel();\n        fail(\"CDC completion length\");\n        return;\n    }\n    u.tx_done += count;\n    u.tx_residual += u.tx_pending - count;\n    if (!u.tx_rebased)\n        u.cursor += count;\n    u.tx_pending = 0;\n    u.tx_rebased = false;\n    if (!count)\n        fail(\"CDC zero progress\");\n}\n"
+      ],
+      [
+        340,
+        343,
+        "    cdc_cancel();\n"
+      ],
+      [
+        352,
+        352,
+        "    u.console_ready_at = 0;\n    u.command_n = 0;\n    u.command_overflow = false;\n"
+      ],
+      [
+        511,
+        513,
+        "            if (u.dtr != old) {\n                /* Never complete a partial command from an earlier open. */\n                u.command_n = 0;\n                u.command_overflow = false;\n                u.console_ready_at = 0;\n                if (u.dtr && !panicking) {\n                    /* A tty open may assert DTR before disabling echo and\n                     * flushing its input queue. Keep the backlog in RAM\n                     * while the host configures the port. RTS changes with\n                     * DTR held high must not restart this quiet period. */\n                    clock_interval_to_deadline(150, NSEC_PER_MSEC, &u.console_ready_at);\n                    printf(\"NativeUsbDebug: connected; help/status/ping/replay/tasks\\n\");\n                }\n            }\n"
+      ],
+      [
+        568,
+        568,
+        "        printf(\"T733 CDC: done=%llu pending=%u residual=%llu uncertain=%llu skipped=%llu cursor=%llu replays=%llu\\n\",\n               u.tx_done, u.tx_pending, u.tx_residual, u.tx_uncertain, u.tx_skipped,\n               u.cursor, u.tx_replays);\n"
+      ],
+      [
+        600,
+        603,
+        "        /* The old in-flight transfer must not move the new reader. */\n        ++u.tx_replays;\n        u.tx_rebased = u.tx_pending != 0;\n"
+      ],
+      [
+        639,
+        640,
+        "    if (u.busy[3] || u.failed)\n"
+      ],
+      [
+        641,
+        643,
+        "    if (u.tx_pending) {\n        fail(\"CDC missing ownership\");\n        return;\n    }\n    if (u.console_ready_at && !panicking) {\n        if (mach_absolute_time() < u.console_ready_at)\n            return;\n        u.console_ready_at = 0;\n    }\n    /* Resolve the actual copy start even if the ring overwrote old data.\n     * On panic, prioritize the captured tail after any earlier DMA retires.\n     * A partial completion leaves the unsent suffix at the next cursor. */\n    uint64_t next = panicking && u.panic_floor > u.cursor ? u.panic_floor : u.cursor;\n    unsigned n = native_usb_log_copy(&next, (char *)(u.dma + TX), TX_SIZE);\n    if (!n)\n        return;\n    if (next < n || next - n < u.cursor) {\n        fail(\"CDC log cursor\");\n        return;\n    }\n    u.tx_skipped += (next - n) - u.cursor;\n    u.cursor = next - n;\n"
+      ],
+      [
+        644,
+        645,
+        "    if (!(n % u.mps))\n"
+      ],
+      [
+        646,
+        650,
+        "    transfer(3, TX, n, T_NORMAL);\n    if (u.busy[3]) {\n        u.tx_pending = n;\n"
+      ],
+      [
+        923,
+        926,
+        "            if (ep == 3)\n                cdc_cancel();\n"
+      ],
+      [
+        932,
+        932,
+        "            return;\n        }\n        if (ep == 3) {\n            cdc_complete((unsigned)n);\n"
+      ],
+      [
+        1093,
+        1093,
+        "    u.console_ready_at = 0;\n"
+      ],
+      [
+        1294,
+        1300,
+        "    uint64_t total = native_usb_log_total();\n    u.panic_floor = total > 16384 ? total - 16384 : 0;\n"
+      ]
+    ]
+  },
+  "native_usb_log.c": {
+    "base": "541d16a04887caabc195501c5161094f8e7d4770",
+    "edits": [
+      [
+        7,
+        10,
+        " * Writers never wait, allocate memory, or call a console routine. USB and\n * BootLog read independently and never lock out a console writer. Ring\n * replacement and failed writer acquisition have separate byte counters.\n"
+      ],
+      [
+        13,
+        13,
+        "#include <string.h>\n"
+      ],
+      [
+        19,
+        22,
+        "static char _Atomic log_bytes[NATIVE_USB_LOG_BYTES];\n/* A single writer owns [published, reserved). Both cursors are absolute.\n * A reader may copy older bytes even if the writer cannot run right now. */\nstatic uint64_t _Atomic reserved;\n"
+      ],
+      [
+        30,
+        31,
+        "    uint64_t start = os_atomic_load(&published, acquire);\n    uint64_t end = start + (unsigned)size;\n    if (!os_atomic_cmpxchg(&reserved, start, end, relaxed)) {\n"
+      ],
+      [
+        35,
+        35,
+        "    /* Announce any wrap before overwriting a byte a reader may still be\n     * copying. Only overwrites need the release/acquire fence pair. */\n    if (end > NATIVE_USB_LOG_BYTES) {\n        os_atomic_thread_fence(release);\n    }\n"
+      ],
+      [
+        36,
+        38,
+        "        os_atomic_store(&log_bytes[(start + index) % NATIVE_USB_LOG_BYTES], data[index], relaxed);\n"
+      ],
+      [
+        39,
+        41,
+        "    os_atomic_store(&published, end, release);\n"
+      ],
+      [
+        45,
+        46,
+        "    uint64_t total = os_atomic_load(&published, acquire);\n    uint64_t first = total > NATIVE_USB_LOG_BYTES ? total - NATIVE_USB_LOG_BYTES : 0;\n    uint64_t start = *position;\n    if (start < first || start > total) {\n        start = first;\n    }\n    unsigned count = total - start < capacity ? (unsigned)(total - start) : capacity;\n    if (!count)\n        return 0;\n    for (unsigned index = 0; index < count; ++index) {\n        out[index] = os_atomic_load(&log_bytes[(start + index) % NATIVE_USB_LOG_BYTES], relaxed);\n    }\n    /* If any load observed an overwrite, the reservation preceding that\n     * store must be visible here. Discard the entire copy, including the\n     * bytes in BootLog's pre-zeroed slot. Retry on the next normal poll. */\n    os_atomic_thread_fence(acquire);\n    uint64_t limit = os_atomic_load(&reserved, relaxed);\n    if (limit - start > NATIVE_USB_LOG_BYTES) {\n        memset(out, 0, count);\n"
+      ],
+      [
+        48,
+        59,
+        "    *position = start + count;\n"
+      ]
+    ]
+  }
+}
