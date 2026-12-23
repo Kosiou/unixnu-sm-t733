@@ -65,7 +65,7 @@ def main(name, *, after_scan=False, independent=False):
     def session():
         assert cap==max(LOG.glob('t733-*.raw')) and cap.is_file() and not cap.is_symlink()
         assert cap.stat().st_mtime_ns>(ART/'deploy.log').stat().st_mtime_ns
-        usb=Path('/sys/bus/usb/devices/1-2')
+        usb=Path('/sys/bus/usb/devices')/cycle.runpy.run_path(str(ROOT/'pairing.py'))['usb_port']()
         assert (usb/'product').read_text().strip()=='T733 Kernel Log and Ethernet'
         return (usb/'devnum').read_text()
     def query(cmd):
@@ -99,7 +99,7 @@ def main(name, *, after_scan=False, independent=False):
         assert session()==device and data.startswith(complete) and validate(data,TAG)==result
         cycle.fresh_ufs(cycle.ufs_boundary(receipt,cap,previous,data),TAG)
         desktop=['--desktop-capture',name,device.strip()]
-        sp.run(['./t733-return.py','--usb-port','1-2','--build',TAG,*desktop,'--recovery'],
+        sp.run(['./t733-return.py','--usb-port',usb.name,'--build',TAG,*desktop,'--recovery'],
                check=True,stdout=log,stderr=sp.STDOUT)
     live=sp.check_output([sys.executable,'-B','rebuild76/usb-return02/live.py'])
     assert live.rstrip().endswith(b'value 0')

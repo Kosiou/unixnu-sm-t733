@@ -29,7 +29,7 @@ def compare_live(expected, command, allowed):
     target = twrp['target']
     serial, port = target()
     device = (port / 'devnum').read_text()
-    if port.name != '1-2':
+    if port.name != twrp['pairing']['usb_port']():
         raise RuntimeError('Unexpected recovery USB port')
 
     def shell(cmd):

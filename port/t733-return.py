@@ -128,7 +128,7 @@ def observe(usb, number, build):
             # Only after the kernel accepted this authenticated recovery
             # request and left the USB bus. Never resend a kernel request
             # or attempt another menu selection after this one.
-            if build != RADIO_VERSIONS['TAG'] or usb.name != '1-2':
+            if build != RADIO_VERSIONS['TAG'] or usb.name != runpy.run_path(str(ROOT/'pairing.py'))['usb_port']():
                 raise RuntimeError('已回 UEFI 菜单，未到 TWRP')
             print('已回到同端口 UEFI，核对菜单后单次选择 TWRP', flush=True)
             return subprocess.run([sys.executable, str(ROOT/'t733-menu.py'),
@@ -181,7 +181,7 @@ def confirm_desktop(port, build, capture, usb, number):
         query(port,b'tasks SpringBoard',rb'T733 FOCUS: name=SpringBoard observed=1')
         print('系统串口及 SpringBoard 已确认', flush=True)
         return
-    if (build != RADIO_VERSIONS['TAG'] or number != capture[1] or usb.name != '1-2'
+    if (build != RADIO_VERSIONS['TAG'] or number != capture[1] or usb.name != runpy.run_path(str(ROOT/'pairing.py'))['usb_port']()
             or not re.fullmatch(r't733-[0-9]{8}T[0-9]{6}\.[0-9]{6}Z\.raw', capture[0])):
         raise RuntimeError('启动记录与 USB 会话不符')
     directory = ROOT / 'logs/t733-console'

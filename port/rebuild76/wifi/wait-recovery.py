@@ -8,7 +8,7 @@ os.umask(0o077)
 root=Path(__file__).resolve().parents[2]
 os.chdir(root)
 t=runpy.run_path('twrp-usb.py')
-port=t['USB']/'1-2'
+port=t['USB']/t['pairing']['usb_port']()
 def wait():
     deadline=time.monotonic()+12*3600
     seen=None

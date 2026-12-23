@@ -12,7 +12,7 @@ root=Path(__file__).resolve().parents[2]
 os.chdir(root)
 t=runpy.run_path('twrp-usb.py')
 serial,port=t['target']()
-assert port.name=='1-2'
+assert port.name==t['pairing']['usb_port']()
 def shell(*cmd):
     return t['adb']('-s',serial,'shell',*cmd)
 def number(name):

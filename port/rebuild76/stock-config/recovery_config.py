@@ -39,7 +39,7 @@ def library(directory, *, transport=False, sensors=False, protocol=False, audio=
 class Recovery:
     def __init__(self):
         self.serial, self.port = TWRP['target']()
-        if self.port.name != '1-2':
+        if self.port.name != TWRP['pairing']['usb_port']():
             raise RuntimeError('Wrong recovery USB port')
         self.number = (self.port / 'devnum').read_text()
         self.boot = self.shell(TWRP['BOOT_ID'])

@@ -65,3 +65,9 @@ local.build.toml
 *.mobileprovision
 .env*
 ReturnSecret.h
+/port/private/
+/port/rebuild76/candidates/
+/port/rebuild76/verification.json
+/port/rebuild76/data.json
+/port/rebuild76/SHA256SUMS
+/port/rebuild76/host/

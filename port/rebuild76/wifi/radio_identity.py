@@ -93,7 +93,7 @@ def acquire():
             lock=stack.enter_context(p.open('rb'))
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         serial,port=t['target']()
-        if port.name!='1-2' or t['run'](False)!=0:
+        if port.name!=t['pairing']['usb_port']() or t['run'](False)!=0:
             raise RuntimeError('recovery preflight failed')
         def boot():
             if t['target']()!=(serial,port):raise RuntimeError('target changed')

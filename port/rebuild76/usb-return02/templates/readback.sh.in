@@ -1,0 +1,29 @@
+#!/bin/bash
+# Read-only, invoked in TWRP after a successful update.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../../.."
+test "$(adb get-state)" = recovery
+adb get-serialno | sha256sum -c inputs/T733XXS9DYF1/device-id.sha256
+test "$(adb shell getprop ro.bootloader)" = T733XXS9DYF1
+test "$(adb shell cat /tmp/usbreturn02state)" = USBRETURN02_OK
+test "$(adb shell sha256sum /tmp/prevreturn01 | cut -d ' ' -f1)" = @PREVIOUS@
+test "$(adb shell sha256sum /tmp/usbreturn02fat | cut -d ' ' -f1)" = "$(cat device/build/usbreturn02/verified)"
+python3 -B - <<'PY'
+from pathlib import Path
+import hashlib, subprocess as sp, tempfile
+# Compare to the installed UniXNU loader and TWRP pinned before the 76b update.
+expected = {"sda19": (Path("artifacts/t733-menu-usb/boot.img"), "@menu_v1@"),
+            "sda20": (Path("artifacts/twrp-t733-usb-12-2/recovery.img"), "@recovery@")}
+with tempfile.TemporaryDirectory() as d:
+ for dev, (reference,digest) in expected.items():
+  name=reference.name
+  with reference.open('rb') as f:
+   if hashlib.file_digest(f,'sha256').hexdigest()!=digest: raise SystemExit('Bad reference '+name)
+  local=Path(d)/name
+  sp.run(['adb','pull','/dev/block/'+dev,local],check=True)
+  sp.run(['cmp',local,reference],check=True)
+  print(name, 'unchanged')
+PY
+adb exec-out 'dd if=/dev/block/sda34 bs=1048576 skip=8948 count=512 status=none' | cmp - device/build/usbreturn02/dual.img
+echo USBRETURN02_VERIFIED
