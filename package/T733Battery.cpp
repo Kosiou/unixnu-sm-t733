@@ -102,10 +102,10 @@ public:
     // This is a board-specific read-only property, independent of the
     // gauge and of the charging or power-management policy. Never retain
     // a previous value if the next measurement or publication fails.
-    void updateCell(bool present)
+    void updateCell(const T733FuelGaugeSample *source)
     {
         constexpr const char *key = "T733CellTemperatureDeciC";
-        if (!present) {
+        if (!source) {
             if (getProperty(key)) removeProperty(key);
             return;
         }
@@ -116,7 +116,8 @@ public:
             return;
         }
         bool confirmed = false;
-        if (cell.valid && setProperty(key, uint64_t(uint32_t(cell.deciC)), 32)) {
+        if (cell.valid && !__atomic_load_n(&batteryInterrupt.pending, __ATOMIC_ACQUIRE) &&
+            setProperty(key, uint64_t(uint32_t(cell.deciC)), 32)) {
             OSObject *object = copyProperty(key);
             OSNumber *number = OSDynamicCast(OSNumber, object);
             confirmed = number && number->numberOfBits() == 32 &&
@@ -126,6 +127,10 @@ public:
         if (!confirmed) removeProperty(key);
         printf("T733 battery: cell seq=%u gauge=%u valid=%u confirmed=%u\n",
             cell.sequence, sampleCount, unsigned(cell.valid), unsigned(confirmed));
+        if (confirmed && !batteryStop.stopping() &&
+            !__atomic_load_n(&batteryInterrupt.pending, __ATOMIC_ACQUIRE)) {
+            t733_charger_observe(cell.sequence, source);
+        }
     }
 #endif
 
@@ -371,15 +376,16 @@ static void batteryWorker(void *, wait_result_t)
         // Keep the extra PMIC work outside the masked SM5714 interval.
         // Avoid delaying a burst of battery IRQs while the line drains.
         if (!batteryStop.stopping()) {
-            battery->updateCell(!drainFailures && !result && (sample.valid & T733_FG_CHARGER_STATUS) &&
-                sample.battery_present && !__atomic_load_n(&batteryInterrupt.pending, __ATOMIC_ACQUIRE));
+            const bool ready = !drainFailures && !result && (sample.valid & T733_FG_CHARGER_STATUS) &&
+                sample.battery_present && !__atomic_load_n(&batteryInterrupt.pending, __ATOMIC_ACQUIRE);
+            battery->updateCell(ready ? &sample : nullptr);
         }
 #endif
         batteryStop.wait(waitMilliseconds);
     }
 
 #ifdef T733_ADC7_CELL
-    battery->updateCell(false);
+    battery->updateCell(nullptr);
 #endif
     // No more transfers or registry updates. Retain the published source,
     // the released bus and the charger settings through platform power-off.

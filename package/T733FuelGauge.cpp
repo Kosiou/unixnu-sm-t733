@@ -3,6 +3,7 @@
 #include "T733Tlmm.h"
 #include "NativeGeniI2c.h"
 #include <IOKit/IOLib.h>
+#include <sys/reboot.h>
 
 namespace {
 
@@ -241,6 +242,53 @@ extern "C" int t733_fuel_gauge_init(void)
         chargerID, bus.deviceID, result, t733_tlmm_fuel_read(nullptr, 0), t733_tlmm_fuel_read(nullptr, 1));
     bus.ready = result == 0;
     return result;
+}
+
+extern "C" void t733_charger_observe(uint32_t sequence, const T733FuelGaugeSample *sample)
+{
+    // SM5714 charger at 0x49. Only the settings below and STATUS1/2
+    // are read. In particular, stay clear of the interrupt group at 0x01.
+    static bool disabled;
+    if (disabled || !bus.ready || !sequence || !sample ||
+        !(sample->valid & T733_FG_CHARGER_STATUS) || get_system_inshutdown()) return;
+    int rc = 0;
+    bool changed = false;
+    uint8_t before[7] {};
+    constexpr uint8_t mask[] = {0x48, 0x0f, 0x7f, 0xff, 0x3f, 0x1f, 7};
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        uint8_t v[7] {}, status[2] {};
+        if (get_system_inshutdown()) return;
+        rc = readRegister(kChargerAddress, 0x13, v, 3);
+        if (!rc) rc = readRegister(kChargerAddress, 0x18, v + 3, 1);
+        if (!rc) rc = readRegister(kChargerAddress, 0x1a, v + 4, 2);
+        if (!rc) rc = readRegister(kChargerAddress, 0x22, v + 6, 1);
+        if (!rc) rc = readRegister(kChargerAddress, 0x0d, status, 2);
+        if (get_system_inshutdown()) return;
+        if (rc) break;
+        changed = status[0] != sample->charger_status1 || status[1] != sample->charger_status2;
+        for (unsigned i = 0; i < sizeof(v); ++i) {
+            if (!pass) before[i] = v[i] & mask[i];
+            else if (before[i] != (v[i] & mask[i])) changed = true;
+        }
+        if (changed) break;
+    }
+    if (rc || changed) {
+        disabled = rc != 0;
+        printf("T733 charge: seq=%u rc=%d disabled=%u\n", sequence, changed ? -11 : rc, unsigned(disabled));
+        return;
+    }
+    // These are programmed limits, not battery current, PD negotiation
+    // or a request to apply a particular charging profile.
+    const unsigned input = 100u + 25u * before[2];
+    const unsigned fast = before[3] <= 7 ? 109u : before[3] >= 224 ? 3500u :
+        (109375u + 15625u * (before[3] - 7u)) / 1000u;
+    const unsigned code = before[4];
+    const unsigned voltage = code < 4 ? 3700 + 50 * code :
+        code < 6 ? 3900 + 100 * (code - 4) : 4050 + 10 * (code - 6);
+    const unsigned topoff = before[5] >= 28 ? 800u : 100u + 25u * before[5];
+    printf("T733 charge: seq=%u rc=0 mode=%u q4=%u aicl=%u wdt=%u input_ma=%u fast_ma=%u float_mv=%u topoff_ma=%u\n",
+        sequence, unsigned(before[1]), unsigned((before[0] >> 3) & 1), unsigned(before[0] >> 6),
+        unsigned(before[6] & 1), input, fast, voltage, topoff);
 }
 
 extern "C" int t733_fuel_gauge_read(struct T733FuelGaugeSample *sample)

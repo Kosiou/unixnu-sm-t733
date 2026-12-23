@@ -43,6 +43,9 @@ struct T733FuelGaugeSample {
  */
 int t733_fuel_gauge_init(void);
 int t733_fuel_gauge_read(struct T733FuelGaugeSample *sample);
+/* The only caller is the battery worker after rearming the shared IRQ.
+ * Compares masked settings twice, without any read-to-clear IRQ accesses. */
+void t733_charger_observe(uint32_t sequence, const struct T733FuelGaugeSample *sample);
 
 /* T733FuelGaugeIRQ accumulates read-to-clear status from the shared SM5714 line.
  * The battery service owns GPIO54 masking, worker scheduling and status publication.
