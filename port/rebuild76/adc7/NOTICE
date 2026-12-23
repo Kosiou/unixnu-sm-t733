@@ -1,0 +1,19 @@
+SM-T733 ADC7 thermal input support for iPadOS 21H461
+
+Local board data come from T733XXS9DYF1 vendor_boot and the three DTBO
+entries. No firmware, conversion table, calibration or personal input
+is bundled. The build emits local tables in the build directory.
+
+Hardware and protocol references from the Samsung SM7325 Android source,
+revision 8d025943bccd, subject to that repository's original licenses
+* drivers/iio/adc/qcom-spmi-adc5.c and qcom-vadc-common.[ch]
+* drivers/spmi/spmi-pmic-arb.c
+* drivers/pinctrl/qcom/pinctrl-spmi-gpio.c
+* drivers/battery/common/sec_adc.c, sec_battery.c and sec_battery_sysfs.c
+* drivers/battery/charger/sm5714_charger/sm5714_charger.c and sm5714_charger_oper.c
+* include/linux/mfd/sm/sm5714/sm5714-private.h
+* include/dt-bindings/iio/qcom,spmi-adc7-pm7325.h
+* include/dt-bindings/battery/sec-battery.h
+
+SPMI access uses NativeQcomSpmi's observer and ownership lock. Refer to
+that repository for its BSD-2-Clause-Patent license and upstream notices.
