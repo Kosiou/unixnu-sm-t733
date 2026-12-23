@@ -1,5 +1,6 @@
 """Bind explicitly supplied private inputs and fetch the locked public Git dependencies."""
 import os
+import runpy
 from pathlib import Path
 import subprocess as sp
 import tomllib
@@ -62,7 +63,9 @@ link(private / 'dtbo.img', port / 'inputs/T733XXS9DYF1/dtbo.img')
 link(private / 'dtb', port / 'uefi/.cache/device-vendor_boot/dtb')
 link(private / 'radio/T733XXS9DYF1', port / 'rebuild76/wifi/T733XXS9DYF1')
 link(private / 'radio/sensors', port / 'work/sensor-refs/vendor/etc/sensors')
-link(private / 'radio/adsp', port / 'work/sensor-refs/T733XXS9DYF1/adsp')
+# Keep adsp itself a real owner-only directory. Its loader rejects symlinks.
+link(private / 'radio', port / 'work/sensor-refs/T733XXS9DYF1')
+runpy.run_path(str(port / 'rebuild76/sensors/adsp_image.py'))['read_private']()
 link(Path(os.environ.get('UNIXNU_TOOLCHAIN', private / 'toolchain')), port / 'toolchain')
 if (private / 'local').is_dir():
     link(private / 'local', port / 'local')
