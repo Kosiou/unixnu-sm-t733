@@ -1,0 +1,30 @@
+Local SM-T733 audio bring-up. The stock overlays, mixer settings and
+firmware stay outside this repository. Protocol facts in AprCore.h
+refer to Samsung SM7325 kernel revision 8d025943bccd, techpack/audio:
+* include/ipc/apr.h for the header format, service and domain numbers
+* ipc/apr.c and ipc/apr_tal_rpmsg.c for routing and channel identity
+* dsp/q6core.c for version query, response handling and payload length
+* include/dsp/apr_audio-v2.h for the AVCS response and service limits
+The optional APR header and packet length checks also follow the wire
+format described in drivers/soc/qcom/apr.c at the same revision.
+AprPort.h uses the following additional protocol references under
+techpack/audio at the same revision:
+* include/dsp/q6core.h and dsp/q6core.c for q6core_is_adsp_ready
+* include/dsp/q6afe-v2.h and dsp/q6audio-v2.c for the local port index
+* include/dsp/apr_audio-v2.h and dsp/q6afe.c for the TDM configuration
+  layout and the in-band, non-instance GET_PARAM_V2 packet
+Board observations use register definitions from the same kernel:
+* drivers/pinctrl/qcom/pinctrl-yupik.c for GPIO4, 5, 6 and 55
+* drivers/clk/qcom/gcc-yupik.c for wrapper 0 and SE1
+* drivers/clk/qcom/clk-branch.c and clk-rcg2.c for the branch and source masks
+* include/linux/msm-geni-se.h and qcom-geni-se.h for SE state and FIFO geometry
+* drivers/i2c/busses/i2c-msm-geni.c for the SE protocol and FIFO check
+* Documentation/devicetree/bindings/dma/qcom_gpi.txt for SE1 DMA specifiers
+The instance-aware read in AprPort.h follows q6afe_get_params_v3 and
+struct afe_port_cmd_get_param_v3 in the same audio driver and header.
+No reference source or firmware is bundled.
+The volatile playback setup follows q6afe_set_params_v3, the param_hdr_v3
+and afe_param_id_tdm_cfg definitions, and the QUAT RX defaults in
+techpack/audio/asoc/{lahaina,msm-dai-q6-v2}.c. SE1 timing uses the I2C
+driver and header above. Class and matching lifetimes follow the selected
+XNU IOService.cpp, IOService.h and OSMetaClass.h.
