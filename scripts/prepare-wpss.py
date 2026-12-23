@@ -24,7 +24,17 @@ def link(src, dst):
 def checkout(path, name, commit, recursive=True):
     url = 'https://github.com/Kosiou/unixnu-' + name + '.git'
     if not path.exists():
-        sp.run(['git', 'clone', '--no-checkout', url, path], check=True)
+        sp.run(['git', 'init', '-q', path], check=True)
+        sp.run(['git', '-C', path, 'remote', 'add', 'origin', url], check=True)
+        flags = []
+        if name == 'mu-silicium':
+            # This target needs just one board memory map. For full UEFI use a full checkout.
+            sp.run(['git', '-C', path, 'sparse-checkout', 'set', '--cone',
+                    'Platforms/Samsung/gts7fewifiPkg/Library/MemoryMapLib'], check=True)
+            sp.run(['git', '-C', path, 'config', 'remote.origin.promisor', 'true'], check=True)
+            sp.run(['git', '-C', path, 'config', 'remote.origin.partialclonefilter', 'blob:none'], check=True)
+            flags = ['--filter=blob:none']
+        sp.run(['git', '-C', path, 'fetch', '--depth=1', *flags, 'origin', commit], check=True)
         sp.run(['git', '-C', path, 'checkout', '--detach', commit], check=True)
     git = ['git', '-C', path]
     if sp.check_output([*git, 'remote', 'get-url', 'origin'], text=True).strip() != url:
@@ -42,7 +52,7 @@ checkout(port / 'sm7325', 'sm7325-common', soc)
 link(project, port / 'device')
 link(private / 'local.toml', project / 'local.toml')
 cache = project / '.cache'
-for name in ('bindings', 'policies', 'kernelcache.decompressed', 'data.dbr', 'trust.bundle'):
+for name in ('policies', 'kernelcache.decompressed', 'data.dbr', 'trust.bundle'):
     link(private / name, cache / 'inputs' / name)
 link(cache / 'inputs', cache / 'firmware/t733-inputs')
 link(private / 'vendor', cache / 'firmware/vendor')

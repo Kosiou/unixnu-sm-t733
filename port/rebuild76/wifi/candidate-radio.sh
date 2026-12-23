@@ -31,9 +31,15 @@ test device/.cache/inputs/data.dbr -ef rebuild76/data.dbr
 test ! -e "$out/return.key"
 PYTHONPATH=rebuild76/wifi python3 -B -c 'from pathlib import Path; import sys; from source_inputs import stage; stage(Path(sys.argv[1]))' "$out"
 python3 -B rebuild76/usb-return02/prepare.py "$board"
-for f in drivers kits patches scripts package dts feeds.toml components.toml porting.toml local.toml .cache support tools; do
+for f in drivers kits patches scripts package dts feeds.toml components.toml porting.toml local.toml support tools; do
  if [[ -e device/$f && ! -e "$board/$f" ]]; then ln -s "$PWD/device/$f" "$board/$f"; fi
 done
+mkdir -p "$board/.cache/inputs" "$board/.cache/firmware"
+for name in policies kernelcache.decompressed data.dbr trust.bundle; do
+ ln -s "$PWD/device/.cache/inputs/$name" "$board/.cache/inputs/$name"
+done
+ln -s ../inputs "$board/.cache/firmware/t733-inputs"
+ln -s "$PWD/device/.cache/firmware/vendor" "$board/.cache/firmware/vendor"
 cp device/unixnu.lock "$board/"
 python3 -B core/unixnu fetch -D "$board" --out "$out" --local-module "soc:sm7325=$PWD/sm7325" >"$out/logs/fetch.log" 2>&1
 PYTHONPATH="$PWD/rebuild76/wifi" python3 -B - "$board" <<'PYBUILD'
@@ -51,6 +57,8 @@ run_stage() {
  echo "Starting $label"
  python3 -B core/unixnu "$@" -D "$board" --out "$out" --local-module "soc:sm7325=$PWD/sm7325" -j "${T733_JOBS:-4}" > "$out/logs/$label.log" 2>&1 || { tail -15 "$out/logs/$label.log"; return 1; }
 }
+echo "Starting platform bindings"
+bash device/scripts/build-platform-inputs.sh "$out" >"$out/logs/platform.log" 2>&1
 run_stage configure defconfig gts7fewifi_defconfig
 run_stage kernel build kernel
 kernel=$(echo "$out"/gts7fewifi/*/gts7fewifi/kernel/kernel.macho)
