@@ -2,15 +2,15 @@
 
 本仓库是 Kosiou 维护的 Samsung Galaxy Tab S7 FE Wi-Fi 移植工程入口。目标机型仅限 SM-T733（gts7fewifi、SM7325），目标系统为 iPadOS 17.7.11（iPad7,1、21H461）。这是开发中的实验项目。它需要自备系统、原厂固件和本机数据。
 
-**2026-12-23 的实机基线为默认 76b 和可选 WPSS86。** WPSS87 在原开发树已构建，尚未实机验证。当前工程化分支为 `unixnu-sm-t733-integration`。默认分支暂保留上游快照。请从 [Linux 构建、调试与恢复](docs/WPSS.md) 开始。
+**当前源码为 WPSS87，唯一主线为 `unixnu-sm-t733`。** 普通克隆直接取得最新提交。原开发树的 WPSS87 已构建，整理后的单内核版本尚未重新构建或实机验证。请先阅读 [Linux 构建与配对说明](docs/WPSS.md)。
 
 ```bash
-git clone --branch unixnu-sm-t733-integration https://github.com/Kosiou/unixnu-sm-t733.git
+git clone https://github.com/Kosiou/unixnu-sm-t733.git
 cd unixnu-sm-t733
 T733_INPUTS="$HOME/t733-inputs" scripts/build-wpss.sh
 ```
 
-此命令只构建单内核候选镜像。它不会刷写设备。请勿用该镜像覆盖已安装的双入口 FAT。
+此命令只构建当前版本，不操作设备。未配对的构建产物不可直接写入平板。
 
 ## 硬件进展
 
@@ -41,7 +41,7 @@ T733_INPUTS="$HOME/t733-inputs" scripts/build-wpss.sh
 | `patches/`、`support/` | 补丁选择、源版本与上游对照 |
 | `build/`、`.cache/`、`port/work/` | 忽略的构建、输入链接和临时文件 |
 
-传统 76b 工程资料保留在 [重建说明](docs/REBUILDING.md) 和 [原构建说明](docs/BUILDING.md) 中。相应固件和全盘部署步骤不适用于日常候选更新。
+当前版本号由 [radio_versions.py](port/rebuild76/wifi/radio_versions.py) 统一指定。历史技术记录仅用于追溯。
 
 ## 输入与许可
 

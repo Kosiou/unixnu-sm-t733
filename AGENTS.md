@@ -1,56 +1,12 @@
 # Device repository instructions
 
-Rebuilding after deleting the development workspace starts at docs/REBUILDING.md.
-Preserve only irreplaceable identity, keys, the fixed Data seed and device-specific
-original state. Download source and firmware again and regenerate derived inputs.
-The fixed recovery version is rebuild/76b-20261108. SoftwareAES and
-AppleKeyStoreState use the published RigoLigoRLC forks pinned by core and components.toml.
-
-The `unixnu-sm-t733` branch contains GPU submission and synchronization
-optimizations with the system BGRA8 sRGB format policy. The
-`unixnu-sm-t733-apple3` branch adds the Apple3 implementation. Device, core, SoC
-and AdrenoMetal use the same two branch names and pin matching component
-revisions. GPU and display driver revisions are shared.
-
-The current package is `system-gpu-upstream-76b`. All nine build stages passed,
-and the full 512 MiB FAT write and sync completed on 2026-11-04 at 23:26.
-Seven repositories publish `build/system-gpu-upstream-76b-source-1`.
-Core, Metal and GPU changes use `rebase/unixnu-sm-t733-20261104`; old histories
-and build tags remain available. Passive USB capture is running. Current
-revisions, changes, build failures and deployment evidence are in
-[the 76 migration record](docs/GPU_UPSTREAM_REBASE_76_2026-11-04.md).
-
-The update preserves A642L WB coherence, lazy resource registration, DPU
-scanout and the system BGRA8 sRGB format policy. Turnip has 32 patch layers;
-metal2vulkan 624bab39 has 39 runtime layers. The user previously reported
-stutter and red/blue errors in wallpaper and icons. The first 76b boot has
-1247 completed display reports with zero failures/errors and active DPU flips;
-visible color and interaction results await the user's observation.
-Apple3 and CPU performance analysis remain deferred.
-
-GPU hardware sampling uses GMU AO timestamps and holds the performance OOB
-until captured jobs retire. Do not sample with package 64. Details are in
-[the 64/64a record](docs/GPU_HARDWARE_CAPTURE_64_2026-10-29.md).
-DVFS uses 315/450/550 MHz with matched DDR7 votes; see
-[the 71 record](docs/GPU_DVFS_71_2026-10-31.md).
-Routine deployment skips the previous FAT backup unless it is a major improvement.
-Earlier entry states and their evidence paths are preserved in
-[the dated archive](docs/archive/AGENTS_GPU_STATE_2026-11-04.md).
-
-This directory is the source for UniXNU-SM-T733. The repository layout follows
-UniXNU-sheng; read README.md, docs/BUILDING.md and docs/REPOSITORY_LAYOUT.md.
-
-The published core fork is pinned by support/UniXNU.rev; its official baseline
-is recorded in support/UniXNU.upstream.rev. The UEFI fork is pinned by
-support/Mu-Silicium.rev. feeds.toml pins the public unixnu-sm7325-common profile.
-Read docs/BUILDING.md before changing patch selection or build inputs.
-The GitHub repository list is in docs/GITHUB_REPOSITORIES.md and
-support/repositories.json. All repository names and adaptation branches use
-the unixnu- prefix. The adaptation and default branch is unixnu-sm-t733;
-repository descriptions identify SM-T733 and the module purpose.
-The device adaptations are published. Thirteen driver and kit directories are
-Git submodules pinned to their published adaptation commits. Initialize them
-with git submodule update --init --recursive after cloning or updating.
+Use the default unixnu-sm-t733 branch in all Kosiou repositories.
+Begin with README.md, docs/WPSS.md and docs/ENGINEERING.md. Only the
+current release in port/rebuild76/wifi/radio_versions.py is active.
+Keep model-specific changes in this repository. Pin shared changes and
+existing public submodules together with their manifest entries.
+Keep original device identity, keys and persistent Data private.
+Do not start builds, deployment or device operations while work is paused.
 
 - Drivers and kits in this repository override same-name upstream modules.
   Edit these copies. Do not edit a second copy in the adjacent UniXNU checkout
@@ -68,12 +24,6 @@ with git submodule update --init --recursive after cloning or updating.
   to confirm that the build selected and applied each required patch. A missing
   entry requires a corrected build before deployment. This is part of build
   delivery and requires neither additional tests nor confirmation hashes.
-  Hardware drivers belong in independent public repositories referenced by
-  drivers/<Name> submodules, each carrying the unixnu topic. Board configuration
-  and component registration belong in package. Follow docs/UPSTREAMING.md for
-  the pending extraction of existing hardware code from package. Community
-  device drivers remain maintainer-owned; official-device and common-stack
-  changes may be contributed to UniXNU.
   Shared UniXNU payload, build and menu changes are recorded in support/UniXNU.patch,
   against support/UniXNU.upstream.rev. Bootstrap checks out the adapted core
   commit directly; the patch is a source comparison record.
@@ -92,7 +42,7 @@ with git submodule update --init --recursive after cloning or updating.
   is carried in unixnu,platform-uuid-chip-id and consumed only by UUID generation.
   local.toml keeps unique_chip_id private; build.py passes it through
   UNIXNU_UNIQUE_CHIP_ID. Preserve this identity and the software keystore key.
-- Build and packaging have one owner: scripts/build.sh TAG. Driver development
+- Build and packaging have one owner: scripts/build-wpss.sh. Driver development
   may run in parallel; dependent compilation and packaging remain in that command.
   Use official build kernel, build package and build payload. Prelinking belongs
   to build kernel; do not duplicate FAT assembly in a device staging script.
@@ -102,8 +52,6 @@ with git submodule update --init --recursive after cloning or updating.
   all selected commits and the build command with an immutable build tag.
   Private inputs and keys remain ignored. Never assign today's commits to an
   older binary whose uncommitted source was not preserved.
-- Keep GPU optimizations on unixnu-sm-t733 and the complete Apple3 implementation
-  on unixnu-sm-t733-apple3. Use commits and build tags for individual builds.
 - Never calculate file hashes for confirmation. Keep UNIXNU_RECORD_HASHES=0.
   Do not add or run tests unless the user requests them.
 - Kernel diagnostic output truncates near 255 bytes per call. Keep each fully

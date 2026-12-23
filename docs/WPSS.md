@@ -9,7 +9,7 @@
 使用 glibc Linux、Bash、Git、Python 3.12 或以上（含 venv、pip）、Clang/LLVM、LLD、Make、Ninja、CMake、tcsh、unifdef、dtc 套件、mtools、dosfstools、curl、patch、xz 和编译开发包。工具链依赖可由核心脚本的 `--print-packages` 列出。不要在含空格的目录编译。LLVM 首次编译需要另外预留磁盘空间。临时目录应能解包公开的第三方源码。
 
 ```bash
-git clone --branch unixnu-sm-t733-integration https://github.com/Kosiou/unixnu-sm-t733.git
+git clone https://github.com/Kosiou/unixnu-sm-t733.git
 cd unixnu-sm-t733
 export T733_INPUTS="$HOME/t733-inputs"
 umask 077
@@ -34,10 +34,10 @@ python3 port/core/scripts/linux/setup-toolchain.py "$T733_INPUTS/toolchain" --pa
 | 路径 | 准备方式 |
 | --- | --- |
 | `local.toml` | 恢复原 `[hardware]` 下的 `unique_chip_id`。保留原软件密钥与 UUID |
-| `kernelcache.decompressed` | 由 21H461 的 iPad7,1、j120ap 恢复镜像提取并解压，参见 [系统准备](REBUILDING.md) |
+| `kernelcache.decompressed` | 由 21H461 的 iPad7,1、j120ap 恢复镜像提取并解压 |
 | `policies/` | 从同一 OS 和 SystemOS 根镜像生成的 VerifiedRoot 策略，参见 [生成代码](../scripts/prepare-root-policies.py) |
 | `data.dbr` | 与现有持久化 Data 配套的原始固定种子。不要用新种子代替 |
-| `trust.bundle`、`system.addon` | 76b 配套的本地信任缓存与 GPU 插件包。离线封装源码见 [插件](../port/rebuild76/plugin.py) 和 [封装](../port/rebuild76/addon.py) |
+| `trust.bundle`、`system.addon` | 与当前系统匹配的本地信任缓存与 GPU 插件包。离线封装源码见 [插件](../port/rebuild76/plugin.py) 和 [封装](../port/rebuild76/addon.py) |
 | `vendor/T733XXS9DYF1/` | 使用 [原厂提取清单](../proprietary-files.txt) 导入厂商固件，保留 vendor、apnhlos 子目录与校验清单 |
 | `dtb`、`dtbo.img` | 同版 vendor_boot 中的设备树和完整 DTBO。脚本核对 PMK8350 再合成三套板型 |
 | `radio/T733XXS9DYF1/` | WPSS 分段、元数据、板级数据与监管数据库，保留 firmware、etc 和本地 SHA256SUMS，见 [无线输入](../port/rebuild76/wifi/stock_inputs.py) |
@@ -60,14 +60,11 @@ git submodule status --recursive
 3. 从当前源码重新编译平台绑定内核，继而用系统板本次 XNU 生成的编译记录构建 Wi-Fi、笔、ADSP 和 ADC7 库，完成预链接、菜单和 FAT 封装。
 4. 核对 `build/wpss87/logs/` 中的 inputs.json、resolution.json 和各阶段日志。实际补丁位于 `build/wpss87/gts7fewifi/ipados-17.7.11-21H461/gts7fewifi/tree/.cache/xnu-patch-selection.json`。同级工作目录下的 `payload/payload.img` 是 512 MiB 的单内核候选。返回密钥由每次构建私下生成，不能以镜像逐字节相同作为跨构建条件。
 
-## 配对、部署与恢复
+## 单内核配对和实机限制
 
-只适用于已安装 76b、有独立恢复环境且具备本机备份的维护者。新机安装和现有设备日常更新是两项不同操作。完整刷机包会危及现有数据。日常验证使用可选第二项，禁止写 BOOT、RECOVERY、持久化 Data 或重分区。
+当前源码只封装 WPSS87，使用默认 `xnu` 入口。菜单协议中的 `STOCK` 指向该入口。所有配对文件、密钥和镜像留在本机。此版封装和实机流程尚未验收，请勿直接部署。
 
-* 在 `port/` 下加载 `source env.sh`。按需安装两个 `71-t733-*.rules` 到本机运行时 udev 规则目录。菜单与系统使用不同的 USB 描述符。使用 `./t733-usb-status.py --help` 查阅被动诊断选项。原始日志仅保存在本机。
-* `private/` 必须归当前用户所有且权限为 0700。以 0600 存储配对文件 `pairing.json`。它记录物理 USB 端口 `usb_port`、本机身份摘要 `device`、菜单 `menu_v1`、`menu_v2`、`menu_last`、`menu_diag`、`menu_client`、`original_boot`、`recovery`、`misc`、`header`、`system` 及已安装和候选版本的独立摘要。必须从已有可信配对记录恢复，缺失时停止。禁止用待写设备当前读数自动替代预期值。
-* 恢复私有 `inputs/T733XXS9DYF1/device-id.sha256`、`private/76b/{payload.img,kernel.macho,kernel.json}`、`private/return-keys/` 的历史密钥、已安装版本的 `verified`、配对站点身份、原有菜单与恢复镜像、`rebuild76/maintenance/completed-runs.json`。不得清空一次性执行记录。只有完成配对的机器才能生成双入口镜像。
-* `python3 -B rebuild76/wifi/dual.py wpss87` 在本地重组并回读 FAT，核对默认 76b 文件、参数、Data 种子、组件与第二项。用 `--verify-existing wpss87` 复核。使用 `python3 -B rebuild76/wifi/auto-kit.py wpss87` 生成本机一次性包，默认只离线核对。
-* 设备在已配对 TWRP 主界面、唯一目标、身份与分区匹配、电量和温度合格、用户区未挂载且无待执行命令时，先运行 `bash artifacts/twrp-t733-usb-12-2/wpss87/run.sh --check-device`。经授权后的单次入口为 `python3 -B rebuild76/wifi/cycle.py --deploy-once wpss87`。部署需另行确认该版本已通过构建验收。不要从历史记录复制裸写命令。
-* 更新仅覆盖 userdata 内偏移 8948 MiB 的 512 MiB FAT 窗口。写前在恢复环境内存中保存并核对旧 FAT，写后回读，失败时只用已验证的旧 FAT 回滚。若结果不明，保留恢复环境和临时备份，停止写入与重启。检查菜单和配对状态，优先保留默认入口。禁止重放已开始的任务。
-* 运行时先核对本次启动标识、UFS 状态、无线排空、供电归还和返回条件。通过受保护的有序返回通路进入恢复环境，再复查新启动实例和重启原因。未确认返回时不要循环重启或断电。
+* 在 `port/` 下加载 `source env.sh`，串口规则为 `71-t733-*.rules`。可通过 `t733-usb-status.py` 检查采集情况，原始日志仅保存在本机。
+* 保留原始设备身份、密钥、Data 种子、配对站点地址、`private/return-keys/` 和一次性操作记录。私有目录权限为 0700，文件权限为 0600。`private/pairing.json` 中 `installed_fat` 用于核对预期的现装区域，当前版本键用于独立核对候选镜像。缺少可信记录时停止，不得从待写设备自动采信。
+* [单内核封装](../port/rebuild76/wifi/mainline.py) 使用本次构建的内核、组件记录和 WLAN 设备树，生成私有 `mainline.img`。它排除安装和 Data 重置入口。[一次性包](../port/rebuild76/wifi/auto-kit.py) 要求当前提交、干净工作树、设备配对与离线回读一致。
+* 更新仅限 userdata 偏移 8948 MiB 的 512 MiB FAT 区域。禁止改写 BOOT、RECOVERY、持久化 Data 或分区表。写入异常时停止在 TWRP，不自动回写旧镜像或重启。不要重放已开始的任务。

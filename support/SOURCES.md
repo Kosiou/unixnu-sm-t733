@@ -6,7 +6,7 @@ Recorded on 2026-10-24 for the SM-T733 device repository. The table below identi
 
 These directories were copied from the corresponding paths in the development checkout of [UniXNU](https://github.com/UniXNU/UniXNU), whose base revision was `5fdbd5d08518bc2d5c196264c56a377dd80cf5ca`.
 
-The published core fork is fixed at `e2b07a50de0ae208fb28129d51990dc02576f6b8` by `UniXNU.rev`. Its official baseline is fixed by `UniXNU.upstream.rev`; `UniXNU.patch` records the changes between those revisions. The UEFI fork is fixed at `799544f93bfffd0e7eae38efb53a08fb996d4af5` by `Mu-Silicium.rev`. Bootstrap clones the adapted core directly.
+The current core and UEFI revisions are pinned by `UniXNU.rev` and `Mu-Silicium.rev`. See [the repository manifest](repositories.json) for current forks. The following historical notes identify original authors and licenses.
 
 On 2026-10-24, NativeMobileDisplay was merged with the version fixed by official UniXNU main `1a01c2afa197d975d04da892325c56b6b14aaecb`: `8666a9950c9699b368931d18cac92c0fdb2ce9c0`. This adds GPU swap retirement on acceptance and fixed refresh intervals while retaining the T733 CPU copy, source mapping cache and performance CPU binding. The other six module revisions in this table are unchanged in that official main revision. Synchronization follows the main repository's module revisions.
 

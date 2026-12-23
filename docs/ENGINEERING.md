@@ -13,9 +13,9 @@ graph TD
     D --> B[port/rebuild76 机型源码]
 ```
 
-日常提交从设备仓库开始。通用框架、SM7325 公共适配和固件分别由上图对应依赖维护。变更独立模块时先在该模块提交推送，再同时更新父仓库的 gitlink、组件表和清单。未修改依赖保留上游地址。Kosiou 仓库使用 origin，RigoLigoRLC 原作者仓库使用 upstream。日常开发分支为 `unixnu-sm-t733-integration`，验证完成前不改变默认分支。
+九个 Kosiou 仓库均使用默认分支 `unixnu-sm-t733`。日常从设备仓库开始。先将依赖改动提交到相应主线，再更新设备仓库中的版本锁、组件表和 Git 子模块。origin 对应 Kosiou，upstream 保留原作者地址。
 
-[版本清单](../support/repositories.json) 中 `adaptation_commit` 对应适配仓库版本。设备仓库本身以当前 HEAD 为准。SM7325 同时锁在 [feeds.toml](../feeds.toml) 和 [unixnu.lock](../unixnu.lock)。组件选择以 [components.toml](../components.toml) 和 Git 树为准。历史分支及 76b 资料用于追溯。核心和 Adreno 适配起点与原默认分支历史分叉，切勿强推覆盖默认分支。
+[版本清单](../support/repositories.json) 使用 `adaptation_commit` 固定依赖版本，设备仓库以 HEAD 为准。SM7325 同时锁在 [feeds.toml](../feeds.toml) 和 [unixnu.lock](../unixnu.lock)。组件以 [components.toml](../components.toml) 和 Git 树为准。Core 和 Adreno 合并时沿用最新适配树。
 
 ## 本次变更
 
@@ -30,7 +30,7 @@ graph TD
 git config core.hooksPath .githooks
 git submodule status --recursive
 python3 -B scripts/verify-dependencies.py
-python3 -B scripts/check-public.py --range origin/unixnu-sm-t733-integration..HEAD
+python3 -B scripts/check-public.py --range origin/unixnu-sm-t733..HEAD
 ```
 
 远端核验按精确提交获取 Git 树和子模块配置，包含完整 UEFI 依赖图。它不能证明所有二进制依赖有再分发许可，也不能替代编译。大型固件仓库可先用 `--uefi-only` 单独核查。普通 WPSS 构建只获取 UEFI 板型内存表。完整固件另在空目录按 [固定版本](../support/Mu-Silicium.rev) 递归检出。完整固件操作不属于日常 FAT 更新。
@@ -39,4 +39,4 @@ python3 -B scripts/check-public.py --range origin/unixnu-sm-t733-integration..HE
 
 ## 当前验收范围与路线
 
-原工程的 WPSS87 单内核构建和上一个 WPSS86 实机结果分别记录。独立重建、双入口核对及实机结果分开验收。下一步依次核对 AFE 参数写入及回读、SSC 物理传感器、蓝牙系统接入、手写笔真实输入与电源管理。每次实机验证保留默认 76b 和恢复链路。
+主线从 WPSS87 继续。原开发树已生成候选，历史实机验证截至 WPSS86。主线单内核封装、完全自举、固件重建及实机结果仍待验收。当前暂停开发。

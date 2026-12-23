@@ -2,8 +2,8 @@
 
 > Kosiou 当前工程请先阅读 [工程迁移](ENGINEERING.md) 和 [WPSS 构建与恢复](WPSS.md)。下文保留原作者的版本记录、分支和旧流程。
 
-删除旧目录后从零恢复，请按 [完整重建教程](REBUILDING.md) 的顺序操作。
-该教程固定 76b 恢复版本，包含可直接执行的工具安装、输入重取、原密钥复用及部署命令。
+当前构建入口见 [WPSS 指南](WPSS.md)。
+
 本文保留构建器、补丁选择和输出布局的详细说明。
 
 设备构建采用 format 2，按 ARM64、SM7325、iPadOS 21H461 和 SM-T733 四层解析。主机需要 macOS、完整 Xcode 与 iPhoneOS SDK、Python 3.11 或更高版本、Git、make、LLVM/LLD、mtools、dtc、openssl 和 unifdef。固件还需要配套 UEFI 的工具及原厂输入。

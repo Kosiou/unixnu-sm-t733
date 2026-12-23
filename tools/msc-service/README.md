@@ -10,7 +10,7 @@ tools/msc-service/mscctl status
 tools/msc-service/mscctl list
 ```
 
-系统重建和恢复输入步骤见 [重建教程](../../docs/REBUILDING.md)。
+当前输入见 [WPSS 指南](../../docs/WPSS.md)。
 
 ## 启动和停止
 
@@ -55,4 +55,4 @@ helper 要求 USB、external physical、可写、userdata 名称、4096 字节�
 
 socket 位于 root 所有的 `/var/run/t733-msc-UID/service.sock`，模式 0600，仅启动者 UID 可连接；服务通过 macOS `getpeereid` 校验真实 peer UID。客户端自己打开文件，通过 SCM_RIGHTS 传递 descriptor；helper 只接受该 UID 拥有的常规文件。root 不根据客户端路径创建或打开输出文件。任务日志为该目录下的 `tasks.jsonl`，客户端 `logs` 最多读取末尾 64 KiB。服务通过互斥锁一次执行一个磁盘操作，status 在传输时仍可查询。
 
-该服务的系统 dd 和 sync 流程已用于实机 512 MiB FAT 更新。76b 的构建与部署结果见 [76 记录](../../docs/GPU_UPSTREAM_REBASE_76_2026-11-04.md)。
+该服务保留用于设备诊断。主线配对与写入限制见 [WPSS 指南](../../docs/WPSS.md)。
