@@ -71,3 +71,9 @@ ReturnSecret.h
 /port/rebuild76/data.json
 /port/rebuild76/SHA256SUMS
 /port/rebuild76/host
+/port/linux-data
+/port/rebuild76/base.addon
+/port/rebuild76/*.tar
+/port/rebuild76/outputs/
+/port/private-policies/
+/port/rebuild76/*.sparse

@@ -1,0 +1,11 @@
+#!/bin/bash
+set -e
+tool=/usr/bin/${0##*/}
+if [[ $tool == *++ && "$*" == *mesa-work* && "$*" == *" -c "* ]]; then set -- -include type_traits "$@"; fi
+case "$*" in
+ *apple-ios*|*apple-darwin*|*apple-macos*|*iphoneos*|*iPhoneOS*)
+ if [[ $tool == *++ ]]; then set -- -nostdinc++ -isystem "$UNIXNU_SDKROOT/usr/include/c++/v1" "$@"; fi
+ case " $* " in *" -c "*|*" -E "*|*" -S "*) exec "$tool" "$@" ;; esac
+ exec "$tool" -Wno-unused-command-line-argument -fuse-ld=lld -isysroot "$UNIXNU_SDKROOT" "$@" ;;
+ *) exec "$tool" "$@" ;;
+esac
