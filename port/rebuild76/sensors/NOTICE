@@ -1,0 +1,81 @@
+SM-T733 local sensor bring-up for 21H461
+
+Board facts are read from the three local T733XXS9DYF1 device trees,
+the vendor sensor registry and the gts7fewifi UEFI memory map. These
+inputs, the factory HAL and all peripheral firmware stay outside this
+source tree.
+
+Protocol references in the adjacent Samsung SM7325 Android kernel,
+revision 8d025943bccd, under their original licenses
+* drivers/soc/qcom/smem.c for the v12 partition and item layout
+* drivers/soc/qcom/smp2p.c for publication, flags and endpoint identity
+* drivers/soc/qcom/smp2p_sleepstate.c for the AP awake indication
+* arch/arm64/boot/dts/vendor/qcom/yupik.dtsi and include/dt-bindings/soc/qcom,ipcc.h
+  for the SMEM item numbers, TCSR lock, endpoint and SMP2P signal
+* drivers/rpmsg/qcom_glink_smem.c for 478, 479, 480 and FIFO offsets
+* drivers/rpmsg/qcom_glink_native.c and qcom_glink_native.h for GLINK
+  negotiation, OPEN/CLOSE, data framing, delivery and intent reuse
+* include/uapi/linux/qrtr.h, net/qrtr/qrtr.c, net/qrtr/ns.c and
+  net/qrtr/Kconfig for QRTR headers, HELLO and service announcements
+* drivers/soc/qcom/sysmon-qmi.c, service-locator-private.h and
+  service-notifier-private.h for the board's control service IDs
+* drivers/char/adsprpc.c and techpack/audio/dsp/adsp-loader.c for the
+  sensor PD and the board-specific firmware variant
+* drivers/char/adsprpc_shared.h and techpack/audio/ipc/apr_tal_rpmsg.c
+  for the FastRPC and APR audio channel names
+* arch/arm64/boot/dts/vendor/qcom/yupik-audio.dtsi, drivers/char/adsprpc.c
+  and techpack/audio/dsp/msm_audio_ion.c for DMA stream identity and
+  remote selectors. No kernel mapping or session is requested by recovery_routes.py.
+* drivers/adsp_factory for the source of the factory model strings
+* drivers/soc/qcom/peripheral-loader.c for ELF32 segment layout and relocation
+* drivers/soc/qcom/subsys-pil-tz.c for regulator and clock ordering,
+  trusted initialization, normal authenticated boot and shutdown,
+  and stop request and acknowledgment sequencing
+* drivers/firmware/qcom_scm.c, qcom_scm.h and qcom_scm-smc.c for
+  call availability, the platform PAS support query and the PAS calls
+* drivers/clk/qcom/clk-rpmh.c for the Yupik XO request
+* drivers/soc/qcom/cmd-db.c and drivers/regulator/rpmh-regulator.c for
+  the ARC resource table layout and 16-bit selector mappings
+* arch/arm64/boot/dts/vendor/qcom/yupik-regulators.dtsi for PM7325 L4 and L5
+
+libqmi, src/libqmi-glib/qmi-enums.h, QMI_SERVICE_SSC, supplies the
+service number for the sensor client. No library code is incorporated.
+
+Qualcomm sensinghub, revision 32d44975332769f62cd6ce068a4a3add66f324e3,
+BSD-3-Clause. Protocol reference for the independently written SSC
+metadata client. No generated sources or library code are included.
+* apis/proto/sns_client.proto, sns_suid.proto, sns_std.proto,
+  sns_std_type.proto for the client envelope, lookup and events
+* core/qshQmiIDL/sns_client_api_v01.{c,h} for QMI message and field IDs
+* core/sessionImpl/src/qmiSession.cpp for response and report handling
+* utils/src/suidLookUp.cpp and utils/src/qshPb.cpp for type encoding
+* apis/proto/sns_accel.proto, sns_gyro.proto, sns_mag.proto and
+  sns_ambient_light.proto for the physical sensor type strings
+
+The existing local WPSS observer supplies the v12 parsing conventions.
+The ADSP observer cannot publish a WPSS link or a vote. The separate
+outbound path publishes only the AP side of the ADSP partition.
+No Linux driver, firmware, device identity or sensor data is bundled.
+
+Stock T733XXS9DYF1 metadata field numbers and types were checked against
+the vendor sns_client, sns_std, sns_std_type, sns_std_sensor and sns_suid
+schemas. See the local filtered report logs/wpss80-sensor-protocol.json.
+No vendor source text or persistent sensor registry is included.
+
+The additional GLINK endpoints use qcom_glink_native.c in the Samsung
+SM7325 kernel above, in particular qcom_glink_announce_create,
+qcom_glink_create_ept and qcom_glink_match_channel. The APR command
+and response format are maintained separately in the audio module.
+
+The names of JSON fields in stock service descriptions follow the Linux
+MSM pd-mapper project, pd-mapper.c. No parser code was copied. Static
+LPASS domain names are cross-checked against the local selected ADSP and
+drivers/char/adsprpc.c at the kernel revision above.
+
+Further protocol references from the same SM7325 kernel:
+* drivers/soc/qcom/service-notifier-private.h for the fixed state query
+* include/soc/qcom/service-notifier.h for the four defined states
+* drivers/soc/qcom/qmi_interface.c and qmi_encdec.c for routing and strings
+Qualcomm fastrpc 84e3eff90ab902b39ec07eb1b4a87d796b507fcc is a separate
+reference for the static-domain daemon roles, see Docs/daemons.md and
+src/fastrpc_apps_user.c. No daemon or reverse call handler is included.
