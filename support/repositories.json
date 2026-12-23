@@ -1,30 +1,30 @@
 {
-  "owner": "RigoLigoRLC",
+  "owner": "Kosiou",
   "created_on": "2026-10-24",
-  "updated_on": "2026-11-08",
+  "updated_on": "2026-12-23",
   "visibility": "public",
   "repositories": [
     {
       "name": "unixnu-sm-t733",
-      "url": "https://github.com/RigoLigoRLC/unixnu-sm-t733",
-      "kind": "new",
-      "upstream": null,
-      "branch": "unixnu-sm-t733",
+      "url": "https://github.com/Kosiou/unixnu-sm-t733",
+      "kind": "fork",
+      "upstream": "RigoLigoRLC/unixnu-sm-t733",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": null,
       "description": "UniXNU device configuration and build integration for Samsung Galaxy Tab S7 FE Wi-Fi (SM-T733, SM7325).",
-      "device_changes_pushed": true
+      "device_changes_pushed": false
     },
     {
       "name": "unixnu-core",
-      "url": "https://github.com/RigoLigoRLC/unixnu-core",
+      "url": "https://github.com/Kosiou/unixnu-core",
       "kind": "fork",
-      "upstream": "UniXNU/UniXNU",
-      "branch": "rebase/unixnu-sm-t733-20261104",
+      "upstream": "RigoLigoRLC/unixnu-core",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": "350ddc2a23dcaea7d74d8a469259c2efcec3e4a9",
       "description": "UniXNU core build and boot-menu adaptations for Samsung Galaxy Tab S7 FE Wi-Fi (SM-T733, SM7325).",
-      "adaptation_commit": "c17e7eab4004b144b91b677e016912212464b8f6",
+      "adaptation_commit": "1e9d5b2c26844588870e86c63a0ece18db129db3",
       "device_changes_pushed": true
     },
     {
@@ -51,14 +51,14 @@
     },
     {
       "name": "unixnu-mu-silicium",
-      "url": "https://github.com/RigoLigoRLC/unixnu-mu-silicium",
+      "url": "https://github.com/Kosiou/unixnu-mu-silicium",
       "kind": "fork",
-      "upstream": "Project-Silicium/Mu-Silicium",
-      "branch": "unixnu-sm-t733",
+      "upstream": "RigoLigoRLC/unixnu-mu-silicium",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": "42fe563791e51bf5500c2e470ed294ca0c94b97c",
       "description": "Project Silicium UEFI firmware and Samsung boot packaging for Galaxy Tab S7 FE Wi-Fi (SM-T733, SM7325).",
-      "adaptation_commit": "d511b74f971099e89356b4324dcf1d98c2cee029",
+      "adaptation_commit": "84e48232c1fbf8279c4db5d3642fbd3a002f5e01",
       "device_changes_pushed": true
     },
     {
@@ -99,15 +99,15 @@
     },
     {
       "name": "unixnu-nativemobiledisplay",
-      "url": "https://github.com/RigoLigoRLC/unixnu-nativemobiledisplay",
+      "url": "https://github.com/Kosiou/unixnu-nativemobiledisplay",
       "kind": "fork",
-      "upstream": "UniXNU/NativeMobileDisplay",
-      "branch": "unixnu-sm-t733",
+      "upstream": "RigoLigoRLC/unixnu-nativemobiledisplay",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": "8666a9950c9699b368931d18cac92c0fdb2ce9c0",
       "description": "DPU IOSurface scanout and native MobileFramebuffer presentation for Samsung Galaxy Tab S7 FE Wi-Fi (SM-T733).",
       "adaptation_commit": "7f0c04aba0348d7add8dfb03870704095043c5b3",
-      "device_changes_pushed": false
+      "device_changes_pushed": true
     },
     {
       "name": "unixnu-nativeramblock",
@@ -123,14 +123,14 @@
     },
     {
       "name": "unixnu-nativeufs",
-      "url": "https://github.com/RigoLigoRLC/unixnu-nativeufs",
+      "url": "https://github.com/Kosiou/unixnu-nativeufs",
       "kind": "fork",
-      "upstream": "UniXNU/NativeUfs",
-      "branch": "unixnu-sm-t733",
+      "upstream": "RigoLigoRLC/unixnu-nativeufs",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": "af785c1777161a62931425c2faaa536ce0bebd5b",
       "description": "SM7325 UFS, SMMU and root storage support for Samsung Galaxy Tab S7 FE Wi-Fi (SM-T733).",
-      "adaptation_commit": "063cf4c73c67eb5e9df95aa4be9461ce85a0f28f",
+      "adaptation_commit": "c4f6cb63379203b371e97d28263a387a25fb7a91",
       "device_changes_pushed": true
     },
     {
@@ -171,15 +171,15 @@
     },
     {
       "name": "unixnu-nativeqcomspmi",
-      "url": "https://github.com/RigoLigoRLC/unixnu-nativeqcomspmi",
-      "kind": "new",
-      "upstream": null,
-      "branch": "unixnu-sm-t733",
+      "url": "https://github.com/Kosiou/unixnu-nativeqcomspmi",
+      "kind": "fork",
+      "upstream": "RigoLigoRLC/unixnu-nativeqcomspmi",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": null,
       "description": "Qualcomm PMIC arbiter SPMI and PDC interrupt driver for UniXNU on Samsung SM-T733",
       "adaptation_commit": "fb9c299b67ae1d43c25afaf4d2abf71045bd1e6b",
-      "device_changes_pushed": false
+      "device_changes_pushed": true
     },
     {
       "name": "unixnu-nativepmickeys",
@@ -195,15 +195,15 @@
     },
     {
       "name": "unixnu-nativegenii2c",
-      "url": "https://github.com/RigoLigoRLC/unixnu-nativegenii2c",
-      "kind": "new",
-      "upstream": null,
-      "branch": "unixnu-sm-t733",
+      "url": "https://github.com/Kosiou/unixnu-nativegenii2c",
+      "kind": "fork",
+      "upstream": "RigoLigoRLC/unixnu-nativegenii2c",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": null,
       "description": "Qualcomm GENI FIFO and open-drain I2C host driver for UniXNU on Samsung SM-T733",
       "adaptation_commit": "69a8f79a6cab889270ba383ba21585260bbdd943",
-      "device_changes_pushed": false
+      "device_changes_pushed": true
     },
     {
       "name": "unixnu-nativeqcomdsi",
@@ -219,27 +219,27 @@
     },
     {
       "name": "unixnu-sm7325-common",
-      "url": "https://github.com/RigoLigoRLC/unixnu-sm7325-common",
-      "kind": "new",
-      "upstream": null,
-      "branch": "unixnu-sm-t733",
+      "url": "https://github.com/Kosiou/unixnu-sm7325-common",
+      "kind": "fork",
+      "upstream": "RigoLigoRLC/unixnu-sm7325-common",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": null,
       "description": "Qualcomm SM7325 shared SoC configuration for UniXNU on Samsung Galaxy Tab S7 FE Wi-Fi SM-T733",
-      "adaptation_commit": "5e760b4c949f46a87be93636afef1d33be679735",
-      "device_changes_pushed": false
+      "adaptation_commit": "3854d28d9b2d14721ae2ba84971820c84c765dce",
+      "device_changes_pushed": true
     },
     {
       "name": "unixnu-adreno6xx",
-      "url": "https://github.com/RigoLigoRLC/unixnu-adreno6xx",
+      "url": "https://github.com/Kosiou/unixnu-adreno6xx",
       "kind": "fork",
-      "upstream": "UniXNU/Adreno740",
-      "branch": "rebase/unixnu-sm-t733-20261104",
+      "upstream": "RigoLigoRLC/unixnu-adreno6xx",
+      "branch": "unixnu-sm-t733-integration",
       "default_branch": "unixnu-sm-t733",
       "branch_base": "6fa7bae2a5b3b523e790eb3e0348af4d98969e4d",
       "description": "A642L GPU backend for UniXNU on Samsung Galaxy Tab S7 FE Wi-Fi (SM-T733, SM7325).",
       "adaptation_commit": "abb0b94371fc5a3f5cdf1770112a5cff018040a6",
-      "device_changes_pushed": false
+      "device_changes_pushed": true
     },
     {
       "name": "unixnu-arm-smmu4k",

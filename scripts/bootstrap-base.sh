@@ -10,7 +10,7 @@ if [ -e "$destination" ]; then
     exit 1
 fi
 
-git clone --no-checkout https://github.com/RigoLigoRLC/unixnu-core.git "$destination"
+git clone --no-checkout https://github.com/Kosiou/unixnu-core.git "$destination"
 git -C "$destination" checkout --detach "$revision"
 git -C "$destination" submodule update --init --recursive
 printf 'UniXNU base prepared: %s\n' "$destination"

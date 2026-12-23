@@ -3,5 +3,5 @@
 [[source]]
 name = "sm7325"
 kind = "soc"
-git = "https://github.com/RigoLigoRLC/unixnu-sm7325-common.git"
-commit = "5e760b4c949f46a87be93636afef1d33be679735"
+git = "https://github.com/Kosiou/unixnu-sm7325-common.git"
+commit = "3854d28d9b2d14721ae2ba84971820c84c765dce"
