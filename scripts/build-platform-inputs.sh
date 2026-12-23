@@ -29,7 +29,11 @@ work = Path(sys.argv[1])
 lock = json.loads(Path('device/support/patches-21H461.json').read_bytes())
 applied = json.loads((work / 'tree/.cache/xnu-patch-selection.json').read_bytes())
 assert applied['xnu_commit'] == lock['xnu_commit']
-assert [Path(row[0]).name for row in applied['patches']] == lock['patches']
+# The platform board omits the final optional early-entry manifest.
+early = [Path(line).name for line in Path('device/patches/t733-xnu/early-entry.list').read_text().splitlines()
+         if line.strip() and not line.lstrip().startswith('#')]
+assert early and lock['patches'][-len(early):] == early
+assert [Path(row[0]).name for row in applied['patches']] == lock['patches'][:-len(early)]
 for name in ('kernel.macho', 'kernel.json'):
     if (work / 'kernel' / name).stat().st_size == 0:
         raise ValueError('Empty binding input')
